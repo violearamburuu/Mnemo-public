@@ -53,4 +53,28 @@ public class RenderingTests
         Assert.Contains("href=\"apuntes/nota/3#chunk-11\"", linked);
         Assert.Contains("[9]", linked);
     }
+
+    [Fact]
+    public void InlineMath_MarksDollarMathForKatex()
+    {
+        var html = InlineMath.ToHtml("Regularización › Elegir $\\alpha$").Value;
+
+        Assert.Equal("Regularización › Elegir <span class=\"math\">\\(\\alpha\\)</span>", html);
+    }
+
+    [Fact]
+    public void InlineMath_EncodesMarkupAndLeavesLoneDollarsAlone()
+    {
+        var html = InlineMath.ToHtml("<b>Costo</b> en $ y $x < y$").Value;
+
+        Assert.DoesNotContain("<b>", html);
+        Assert.Contains("&lt;b&gt;Costo&lt;/b&gt;", html);
+        Assert.Contains("<span class=\"math\">\\(", html);
+    }
+
+    [Fact]
+    public void InlineMath_KeepsPlainTextAsIs()
+    {
+        Assert.Equal("Sesgo y Varianza › El tradeoff", InlineMath.ToHtml("Sesgo y Varianza › El tradeoff").Value);
+    }
 }

@@ -67,7 +67,7 @@ else
                                 <strong>@citation.Chunk.NoteTitle</strong>
                                 @if (!citation.Chunk.HeadingPath.IsEmpty)
                                 {
-                                    <span class="muted"> › @citation.Chunk.HeadingPath</span>
+                                    <InlineTex Class="muted" Text="@($" › {citation.Chunk.HeadingPath}")" />
                                 }
                             </a>
                         </li>

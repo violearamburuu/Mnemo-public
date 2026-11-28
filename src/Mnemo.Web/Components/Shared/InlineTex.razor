@@ -1,0 +1,10 @@
+@using Mnemo.Web.Rendering
+
+@* Plain text that may contain $...$ math (a heading, a citation label). KaTeX draws it in the browser. *@
+<span class="@Class">@InlineMath.ToHtml(Text)</span>
+
+@code {
+    [Parameter, EditorRequired] public string Text { get; set; } = string.Empty;
+
+    [Parameter] public string? Class { get; set; }
+}

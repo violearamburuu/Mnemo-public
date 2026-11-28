@@ -113,7 +113,7 @@ else
                             <div class="missing"><strong>Faltó:</strong> <MarkdownView Markdown="@result.Missing" /></div>
                         }
                         <a class="small" href="apuntes/nota/@question.Source.NoteId#chunk-@question.Source.ChunkId">
-                            Ver en tus apuntes: @question.Source.NoteTitle@(question.Source.HeadingPath.IsEmpty ? "" : $" › {question.Source.HeadingPath}")
+                            Ver en tus apuntes: <InlineTex Text="@(question.Source.NoteTitle + (question.Source.HeadingPath.IsEmpty ? "" : $" › {question.Source.HeadingPath}"))" />
                         </a>
                     </div>
                 }
