@@ -55,6 +55,17 @@ public sealed class PageTests : IClassFixture<PageTests.Fixture>
     }
 
     [Fact]
+    public async Task EveryPage_TellsMnemoJsWhereMermaidIs_AndTheFileIsServed()
+    {
+        var html = await _fixture.Client.GetStringAsync("/");
+
+        var match = System.Text.RegularExpressions.Regex.Match(html, "data-mermaid-src=\"([^\"]+)\"");
+        Assert.True(match.Success, "mnemo.js script tag has no data-mermaid-src");
+        var response = await _fixture.Client.GetAsync("/" + match.Groups[1].Value.TrimStart('/'));
+        Assert.True(response.IsSuccessStatusCode, $"{match.Groups[1].Value} returned {(int)response.StatusCode}");
+    }
+
+    [Fact]
     public async Task EveryPage_HasTheCardsTab()
     {
         var html = await _fixture.Client.GetStringAsync("/");
