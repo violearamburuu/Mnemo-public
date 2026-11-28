@@ -17,6 +17,11 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- The real Notion samples, used by the chunker and importer tests. -->
+    <None Include="..\..\sample-notes\**\*.md" LinkBase="sample-notes" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\..\src\Mnemo.Domain\Mnemo.Domain.csproj" />
     <ProjectReference Include="..\..\src\Mnemo.Application\Mnemo.Application.csproj" />
     <ProjectReference Include="..\..\src\Mnemo.Infrastructure\Mnemo.Infrastructure.csproj" />
