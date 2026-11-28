@@ -65,4 +65,27 @@ Rollback: `ssh your-server "docker tag mnemo:<git-sha> mnemo:latest && cd ~/apps
 
 ## Import notes
 
-_Coming in step 6._
+Export from Notion as **Markdown & CSV** and unzip it into the notes folder, one top-level folder per subject:
+
+```
+notes/
+  Theory of Computation 1a2b…/      -> subject "Theory of Computation"
+    Automatas 3c4d….md                 -> note "Autómatas" (first # heading, or the file name)
+    Unidad 2/Gramaticas.md             -> nested folders belong to the same subject
+  Machine Learning/
+    06-sesgo-varianza.md
+  suelta.md                            -> loose files go to the subject "General"
+```
+
+- The import runs **when the app starts**. Locally the notes folder is `sample-notes/`
+  (`appsettings.Development.json`); on the server it is `~/apps/mnemo/notes/`.
+- Re-importing is safe: unchanged files are skipped (SHA-256 of the content), changed files replace their
+  chunks, deleted files are removed. A missing notes folder deletes nothing.
+- Only `.md` files are read (CSV and images are ignored). Subjects never mix: a note belongs to exactly one subject.
+
+To update the notes on the server, copy the export there and restart the container:
+
+```powershell
+scp -r ".\Theory of Computation" user@your-server:apps/mnemo/notes/
+ssh user@your-server "docker restart mnemo"
+```

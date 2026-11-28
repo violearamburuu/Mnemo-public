@@ -1,5 +1,8 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using Mnemo.Application.Importing;
+using Mnemo.Infrastructure.Importing;
 using Mnemo.Infrastructure.Persistence;
 
 namespace Mnemo.Infrastructure;
@@ -16,6 +19,8 @@ public static class DependencyInjection
         var databasePath = Path.Combine(dataDirectory, DatabaseFileName);
 
         services.AddDbContext<MnemoDbContext>(options => options.UseSqlite($"Data Source={databasePath}"));
+        services.TryAddSingleton(TimeProvider.System);
+        services.AddScoped<INotesImporter, NotesImporter>();
         return services;
     }
 

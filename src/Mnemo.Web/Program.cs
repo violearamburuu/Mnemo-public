@@ -1,6 +1,8 @@
 using Microsoft.AspNetCore.DataProtection;
+using Mnemo.Application;
 using Mnemo.Infrastructure;
 using Mnemo.Web.Components;
+using Mnemo.Web.Importing;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -15,7 +17,13 @@ var dataDirectory = builder.Configuration["Mnemo:DataDirectory"]
 builder.Services.AddDataProtection()
     .SetApplicationName("Mnemo")
     .PersistKeysToFileSystem(new DirectoryInfo(Path.Combine(dataDirectory, "keys")));
+builder.Services.AddApplication();
 builder.Services.AddInfrastructure(dataDirectory);
+
+var notesDirectory = builder.Configuration["Mnemo:NotesDirectory"]
+    ?? Path.Combine(builder.Environment.ContentRootPath, "notes");
+builder.Services.AddSingleton(new NotesFolder(Path.GetFullPath(notesDirectory, builder.Environment.ContentRootPath)));
+builder.Services.AddHostedService<ImportNotesOnStartup>();
 
 var app = builder.Build();
 
