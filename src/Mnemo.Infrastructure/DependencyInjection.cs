@@ -31,6 +31,7 @@ public static class DependencyInjection
         services.TryAddSingleton(TimeProvider.System);
         services.AddScoped<INotesImporter, NotesImporter>();
         services.AddScoped<IChunkRetriever, Fts5ChunkRetriever>();
+        services.AddScoped<IChunkCatalog, EfChunkCatalog>();
         AddLlmClient(services, configuration);
         return services;
     }

@@ -1,5 +1,6 @@
 using Microsoft.Extensions.DependencyInjection;
 using Mnemo.Application.Asking;
+using Mnemo.Application.Exams;
 using Mnemo.Application.Importing;
 using Mnemo.Application.Llm;
 
@@ -12,6 +13,9 @@ public static class DependencyInjection
         services.AddSingleton<MarkdownChunker>();
         services.AddScoped<StructuredLlmCaller>();
         services.AddScoped<AskService>();
+        services.AddSingleton(Random.Shared);
+        services.AddSingleton<ExamChunkSampler>();
+        services.AddScoped<ExamGenerator>();
         return services;
     }
 }
