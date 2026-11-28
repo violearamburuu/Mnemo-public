@@ -26,6 +26,7 @@ public sealed class PageTests : IClassFixture<PageTests.Fixture>
         Assert.Contains("Machine Learning (2)", html);
         Assert.Contains("Redes (1)", html);
         Assert.Contains("Tu pregunta", html);
+        Assert.DoesNotContain("Elegí una materia", html); // a subject is preselected on the server
     }
 
     [Fact]
@@ -36,6 +37,7 @@ public sealed class PageTests : IClassFixture<PageTests.Fixture>
         Assert.Contains("Examen de práctica", html);
         Assert.Contains("Machine Learning (2)", html);
         Assert.Contains("Cantidad de preguntas", html);
+        Assert.Contains("Ensembles</option>", html); // the first subject is preselected and its notes are listed
         Assert.Contains("Generar examen", html);
     }
 

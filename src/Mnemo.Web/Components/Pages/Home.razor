@@ -95,6 +95,7 @@ else
     {
         _subjects = await Runner.RunAsync<INotesCatalog, IReadOnlyList<SubjectSummary>>(
             catalog => catalog.GetSubjectsAsync(_cancellation.Token));
+        _subjectId ??= _subjects.FirstOrDefault()?.Id;
     }
 
     private async Task AskAsync()

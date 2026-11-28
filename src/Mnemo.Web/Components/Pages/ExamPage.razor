@@ -169,6 +169,11 @@ else
     {
         _subjects = await Runner.RunAsync<INotesCatalog, IReadOnlyList<SubjectSummary>>(
             catalog => catalog.GetSubjectsAsync(_cancellation.Token));
+        if (_subjectId is null && _subjects.Count > 0)
+        {
+            _subjectId = _subjects[0].Id;
+            await LoadNotesAsync();
+        }
     }
 
     private async Task LoadNotesAsync()

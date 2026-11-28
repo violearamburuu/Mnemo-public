@@ -1,7 +1,8 @@
 @using Mnemo.Application.Browsing
 @inject IJSRuntime JS
 
-@* A required subject choice. Remembers the last one in the browser, so every page starts on it. *@
+@* A required subject choice. The page preselects the first subject (so the server-rendered HTML already
+   has one); once the browser is connected, the picker switches to the last subject used, if different. *@
 <label class="field">
     <span class="field-label">Materia</span>
     <select class="input" value="@SelectedId" @onchange="OnChangedAsync" disabled="@Disabled">
@@ -24,14 +25,16 @@
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        if (!firstRender || SelectedId is not null || Subjects.Count == 0)
+        if (!firstRender || Subjects.Count == 0)
         {
             return;
         }
 
         var remembered = await JS.InvokeAsync<string?>("mnemo.getLastSubject");
-        var initial = int.TryParse(remembered, out var id) && Subjects.Any(s => s.Id == id) ? id : Subjects[0].Id;
-        await SelectedIdChanged.InvokeAsync(initial);
+        if (int.TryParse(remembered, out var id) && id != SelectedId && Subjects.Any(s => s.Id == id))
+        {
+            await SelectedIdChanged.InvokeAsync(id);
+        }
     }
 
     private async Task OnChangedAsync(ChangeEventArgs args)
