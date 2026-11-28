@@ -49,4 +49,7 @@ Invoke-Step 'Wait for /health' {
     Invoke-Remote "for i in `$(seq 1 30); do curl -sf -m 3 -o /dev/null $HealthUrl && exit 0; sleep 2; done; docker logs --tail 30 mnemo; exit 1"
 }
 
+# Without this script the pages render but nothing on them is interactive (it once went missing from the image).
+Invoke-Step 'Check Blazor script' { Invoke-Remote "curl -sf -m 5 -o /dev/null http://localhost:8090/_framework/blazor.web.js || { echo blazor.web.js is not served; exit 1; }" }
+
 Write-Host "Deployed $Image`:$version -> http://your-server:8090 (https://your-server.your-tailnet.ts.net:8443)" -ForegroundColor Green

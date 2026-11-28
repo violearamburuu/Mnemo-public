@@ -12,7 +12,9 @@ COPY src/Mnemo.Web/Mnemo.Web.csproj src/Mnemo.Web/
 RUN dotnet restore src/Mnemo.Web/Mnemo.Web.csproj
 
 COPY src/ src/
-RUN dotnet publish src/Mnemo.Web/Mnemo.Web.csproj -c Release -o /app/publish --no-restore /p:UseAppHost=false
+# No --no-restore here: the first restore only saw .csproj files, and the SDK adds Blazor's framework assets
+# (_framework/blazor.web.js) only when it can see the .razor files. Restoring again is quick thanks to the cache.
+RUN dotnet publish src/Mnemo.Web/Mnemo.Web.csproj -c Release -o /app/publish /p:UseAppHost=false
 
 # Chiseled = minimal Ubuntu, no shell, non-root. "extra" adds ICU and tzdata (Spanish culture, local time).
 FROM mcr.microsoft.com/dotnet/aspnet:10.0-noble-chiseled-extra AS runtime
