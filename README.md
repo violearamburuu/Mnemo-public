@@ -3,7 +3,7 @@
 Self-hosted study assistant built on my own university notes (exported from Notion).
 Ask questions and get answers from the notes with citations, or take an exam generated from them.
 
-> Status: work in progress. See [PROGRESS.md](PROGRESS.md) for the plan and what's done.
+> Status: MVP deployed and working with the real models (2026-11-28). See [PROGRESS.md](PROGRESS.md) for details.
 
 ## Run locally
 
@@ -63,6 +63,22 @@ On the server (`~/apps/mnemo/`):
 URLs: `https://your-server.your-tailnet.ts.net:8443` (Tailscale Serve) or `http://your-server:8090`.
 Rollback: `ssh your-server "docker tag mnemo:<git-sha> mnemo:latest && cd ~/apps/mnemo && docker compose up -d"`.
 
+### LLM access
+
+All LLM calls go through the LiteLLM gateway on the server (`http://litellm:4000`, Docker network `ai`), using
+two task aliases defined in `~/apps/litellm/config.yaml`: `mnemo-answer` (questions) and `mnemo-exam` (writing and
+grading exams). Both use Gemini `gemini-3.6-flash` with Groq `openai/gpt-oss-120b` as fallback.
+
+Mnemo has its own LiteLLM key (alias `mnemo`, 10 requests/min) in `~/apps/mnemo/.env` as `LITELLM_API_KEY`.
+The key must allow `mnemo-answer`, `mnemo-exam` **and `groq-large`** (the fallback target), otherwise LiteLLM
+skips the fallback. Without a key the app still runs; the Ask and Exam buttons show a "no AI key" message.
+
+### Backups
+
+The homelab backup (`~/apps/backup/make-backup.sh`) copies the database with `sqlite3 .backup` into
+`extra/mnemo.db` (the live files are skipped because the db runs in WAL mode). To restore: stop the container,
+copy that file to `~/apps/mnemo/data/mnemo.db`, start it again.
+
 ## Import notes
 
 Export from Notion as **Markdown & CSV** and unzip it into the notes folder, one top-level folder per subject:
@@ -77,7 +93,7 @@ notes/
   suelta.md                            -> loose files go to the subject "General"
 ```
 
-- The import runs **when the app starts**. Locally the notes folder is `sample-notes/`
+- The import runs **when the app starts**, and again with the "Importar ahora" button on the Apuntes page. Locally the notes folder is `sample-notes/`
   (`appsettings.Development.json`); on the server it is `~/apps/mnemo/notes/`.
 - Re-importing is safe: unchanged files are skipped (SHA-256 of the content), changed files replace their
   chunks, deleted files are removed. A missing notes folder deletes nothing.
