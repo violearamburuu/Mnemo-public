@@ -2,8 +2,10 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Mnemo.Application.Importing;
+using Mnemo.Application.Retrieval;
 using Mnemo.Infrastructure.Importing;
 using Mnemo.Infrastructure.Persistence;
+using Mnemo.Infrastructure.Search;
 
 namespace Mnemo.Infrastructure;
 
@@ -21,6 +23,7 @@ public static class DependencyInjection
         services.AddDbContext<MnemoDbContext>(options => options.UseSqlite($"Data Source={databasePath}"));
         services.TryAddSingleton(TimeProvider.System);
         services.AddScoped<INotesImporter, NotesImporter>();
+        services.AddScoped<IChunkRetriever, Fts5ChunkRetriever>();
         return services;
     }
 
