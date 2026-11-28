@@ -1,0 +1,30 @@
+.sources {
+  border-top: 1px solid var(--border);
+  padding-top: 0.9rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.source-list {
+  margin: 0;
+  padding-left: 1.4rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  font-size: 0.93rem;
+}
+
+.source-list a {
+  text-decoration: none;
+  color: inherit;
+}
+
+.source-list a:hover strong {
+  color: var(--accent-text);
+}
+
+.source-list ::marker {
+  color: var(--accent-text);
+  font-weight: 700;
+}

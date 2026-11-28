@@ -1,6 +1,137 @@
 @page "/"
+@using Mnemo.Application.Asking
+@implements IDisposable
+@inject ServiceRunner Runner
 
-<PageTitle>Mnemo</PageTitle>
+<PageTitle>Preguntar · Mnemo</PageTitle>
 
-<h1>Mnemo</h1>
-<p>Tu asistente de estudio. Estamos construyéndolo.</p>
+<section class="page-intro">
+    <h1>Preguntale a tus apuntes</h1>
+    <p class="muted">Mnemo responde solo con lo que está en tus apuntes de la materia que elijas, y te dice de dónde lo sacó.</p>
+</section>
+
+@if (_subjects is null)
+{
+    <p class="muted"><span class="spinner"></span> Cargando materias…</p>
+}
+else if (_subjects.Count == 0)
+{
+    <div class="status info">Todavía no hay apuntes importados. Andá a <a href="apuntes">Apuntes</a> para importarlos.</div>
+}
+else
+{
+    <form class="card" @onsubmit="AskAsync" @onsubmit:preventDefault>
+        <SubjectPicker Subjects="_subjects" @bind-SelectedId="_subjectId" Disabled="_busy" />
+        <label class="field">
+            <span class="field-label">Tu pregunta</span>
+            <textarea class="input" rows="3" maxlength="@AskService.MaxQuestionLength" placeholder="Ej.: ¿Qué diferencia hay entre sesgo y varianza?"
+                      @bind="_question" @bind:event="oninput" disabled="@_busy"></textarea>
+        </label>
+        <div class="actions">
+            <button class="button" type="submit" disabled="@(!CanAsk)">
+                @if (_busy)
+                {
+                    <span class="spinner"></span><span>Buscando en tus apuntes…</span>
+                }
+                else
+                {
+                    <span>Preguntar</span>
+                }
+            </button>
+        </div>
+    </form>
+
+    @if (_error is not null)
+    {
+        <div class="status error" role="alert">@_error</div>
+    }
+
+    @if (_result is { Outcome: AskOutcome.NotInNotes })
+    {
+        <div class="status warning">
+            No encontré esto en tus apuntes de <strong>@_askedSubjectName</strong>. Probá con otras palabras o revisá que la nota esté importada.
+        </div>
+    }
+    else if (_result is { Outcome: AskOutcome.Answered })
+    {
+        <article class="card answer">
+            <h2>Respuesta</h2>
+            <MarkdownView Markdown="@_result.Answer" CitationLinks="_citationLinks" />
+            <div class="sources">
+                <h3>Fuentes</h3>
+                <ol class="source-list">
+                    @foreach (var citation in _result.Citations)
+                    {
+                        <li value="@citation.Number">
+                            <a href="@ChunkHref(citation)">
+                                <strong>@citation.Chunk.NoteTitle</strong>
+                                @if (!citation.Chunk.HeadingPath.IsEmpty)
+                                {
+                                    <span class="muted"> › @citation.Chunk.HeadingPath</span>
+                                }
+                            </a>
+                        </li>
+                    }
+                </ol>
+            </div>
+        </article>
+    }
+}
+
+@code {
+    private readonly CancellationTokenSource _cancellation = new();
+    private IReadOnlyList<SubjectSummary>? _subjects;
+    private int? _subjectId;
+    private string _question = string.Empty;
+    private bool _busy;
+    private AskResult? _result;
+    private string? _error;
+    private string? _askedSubjectName;
+    private IReadOnlyDictionary<int, string> _citationLinks = new Dictionary<int, string>();
+
+    private bool CanAsk => !_busy && _subjectId is not null && !string.IsNullOrWhiteSpace(_question);
+
+    protected override async Task OnInitializedAsync()
+    {
+        _subjects = await Runner.RunAsync<INotesCatalog, IReadOnlyList<SubjectSummary>>(
+            catalog => catalog.GetSubjectsAsync(_cancellation.Token));
+    }
+
+    private async Task AskAsync()
+    {
+        if (!CanAsk)
+        {
+            return;
+        }
+
+        _busy = true;
+        _error = null;
+        _result = null;
+        var subjectId = _subjectId!.Value;
+        _askedSubjectName = _subjects!.FirstOrDefault(s => s.Id == subjectId)?.Name;
+        try
+        {
+            var result = await Runner.RunAsync<AskService, AskResult>(
+                service => service.AskAsync(subjectId, _question, _cancellation.Token));
+            _citationLinks = result.Citations.ToDictionary(c => c.Number, ChunkHref);
+            _result = result;
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            _error = ErrorMessages.For(exception);
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private static string ChunkHref(Citation citation) =>
+        $"apuntes/nota/{citation.Chunk.NoteId}#chunk-{citation.Chunk.ChunkId}";
+
+    public void Dispose()
+    {
+        _cancellation.Cancel();
+        _cancellation.Dispose();
+    }
+}
