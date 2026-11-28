@@ -16,6 +16,7 @@ public static class DependencyInjection
         services.AddSingleton(Random.Shared);
         services.AddSingleton<ExamChunkSampler>();
         services.AddScoped<ExamGenerator>();
+        services.AddScoped<ExamGrader>();
         return services;
     }
 }

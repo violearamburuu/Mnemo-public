@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Mnemo.Application.Exams;
 using Mnemo.Application.Importing;
 using Mnemo.Application.Llm;
 using Mnemo.Application.Retrieval;
@@ -32,6 +33,7 @@ public static class DependencyInjection
         services.AddScoped<INotesImporter, NotesImporter>();
         services.AddScoped<IChunkRetriever, Fts5ChunkRetriever>();
         services.AddScoped<IChunkCatalog, EfChunkCatalog>();
+        services.AddScoped<IExamAttemptStore, EfExamAttemptStore>();
         AddLlmClient(services, configuration);
         return services;
     }

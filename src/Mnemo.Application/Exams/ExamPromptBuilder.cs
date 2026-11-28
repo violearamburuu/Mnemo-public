@@ -54,14 +54,14 @@ public static class ExamPromptBuilder
         penalize anything based on outside knowledge.
 
         For each answer give:
-        - "score": 0 to 100 (how much of the expected content is correct and present).
-        - "verdict": "correct" (score 80+), "partial" (40-79) or "incorrect" (below 40).
+        - "score": 0 to 100 (how much of the expected content is correct and present;
+          80+ means essentially complete, 40-79 partly right, below 40 mostly wrong or missing).
         - "feedback": 1-3 sentences in Spanish from Uruguay (use "vos"): what was right or wrong.
         - "missing": what a complete answer should have added, or "" if nothing.
         Be fair: accept answers in the student's own words; a wrong statement lowers the score.
 
         Reply with a single JSON object, no other text:
-        {"grades": [{"number": 1, "score": 0, "verdict": "correct", "feedback": "...", "missing": "..."}]}
+        {"grades": [{"number": 1, "score": 0, "feedback": "...", "missing": "..."}]}
         """;
 
     public static string BuildGradingPrompt(IReadOnlyList<(ExamQuestion Question, string Answer)> answers)
