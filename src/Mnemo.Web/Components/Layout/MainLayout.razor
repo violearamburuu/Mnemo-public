@@ -1,9 +1,22 @@
 ﻿@inherits LayoutComponentBase
 
-@Body
+<div class="app">
+    <header class="app-header">
+        <a class="brand" href="">Mnemo</a>
+        <nav class="nav" aria-label="Secciones">
+            <NavLink class="nav-link" href="" Match="NavLinkMatch.All">Preguntar</NavLink>
+            <NavLink class="nav-link" href="examen">Examen</NavLink>
+            <NavLink class="nav-link" href="apuntes">Apuntes</NavLink>
+        </nav>
+    </header>
+
+    <main class="app-main">
+        @Body
+    </main>
+</div>
 
 <div id="blazor-error-ui" data-nosnippet>
-    An unhandled error has occurred.
-    <a href="." class="reload">Reload</a>
-    <span class="dismiss">🗙</span>
+    Algo salió mal.
+    <a href="." class="reload">Recargar</a>
+    <span class="dismiss">✕</span>
 </div>

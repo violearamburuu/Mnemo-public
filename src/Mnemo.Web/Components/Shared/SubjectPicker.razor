@@ -1,0 +1,47 @@
+@using Mnemo.Application.Browsing
+@inject IJSRuntime JS
+
+@* A required subject choice. Remembers the last one in the browser, so every page starts on it. *@
+<label class="field">
+    <span class="field-label">Materia</span>
+    <select class="input" value="@SelectedId" @onchange="OnChangedAsync" disabled="@Disabled">
+        @if (SelectedId is null)
+        {
+            <option value="" disabled selected>Elegí una materia</option>
+        }
+        @foreach (var subject in Subjects)
+        {
+            <option value="@subject.Id">@subject.Name (@subject.NoteCount)</option>
+        }
+    </select>
+</label>
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<SubjectSummary> Subjects { get; set; } = [];
+    [Parameter] public int? SelectedId { get; set; }
+    [Parameter] public EventCallback<int?> SelectedIdChanged { get; set; }
+    [Parameter] public bool Disabled { get; set; }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender || SelectedId is not null || Subjects.Count == 0)
+        {
+            return;
+        }
+
+        var remembered = await JS.InvokeAsync<string?>("mnemo.getLastSubject");
+        var initial = int.TryParse(remembered, out var id) && Subjects.Any(s => s.Id == id) ? id : Subjects[0].Id;
+        await SelectedIdChanged.InvokeAsync(initial);
+    }
+
+    private async Task OnChangedAsync(ChangeEventArgs args)
+    {
+        var id = int.TryParse(args.Value?.ToString(), out var parsed) ? parsed : (int?)null;
+        if (id is not null)
+        {
+            await JS.InvokeVoidAsync("mnemo.setLastSubject", id);
+        }
+
+        await SelectedIdChanged.InvokeAsync(id);
+    }
+}

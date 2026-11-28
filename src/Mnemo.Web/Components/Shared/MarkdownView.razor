@@ -1,0 +1,44 @@
+@using Mnemo.Web.Rendering
+@inject MarkdownRenderer Renderer
+@inject IJSRuntime JS
+
+@* Renders Markdown (notes or answers) and asks KaTeX to draw the math once it's on the page. *@
+<div class="markdown @Class" @ref="_element">@_html</div>
+
+@code {
+    private ElementReference _element;
+    private MarkupString _html;
+    private string? _renderedMarkdown;
+    private bool _mathPending;
+
+    [Parameter, EditorRequired] public string Markdown { get; set; } = string.Empty;
+
+    /// <summary>Optional: turns [n] markers into links (number → href).</summary>
+    [Parameter] public IReadOnlyDictionary<int, string>? CitationLinks { get; set; }
+
+    [Parameter] public string? Class { get; set; }
+
+    protected override void OnParametersSet()
+    {
+        if (Markdown == _renderedMarkdown)
+        {
+            return;
+        }
+
+        var html = Renderer.Render(Markdown);
+        _html = CitationLinks is null ? html : CitationLinker.Link(html, CitationLinks);
+        _renderedMarkdown = Markdown;
+        _mathPending = true;
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!_mathPending || !RendererInfo.IsInteractive)
+        {
+            return;
+        }
+
+        _mathPending = false;
+        await JS.InvokeVoidAsync("mnemo.renderMath", _element);
+    }
+}

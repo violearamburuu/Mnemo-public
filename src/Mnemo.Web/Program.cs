@@ -1,8 +1,14 @@
+using System.Globalization;
 using Microsoft.AspNetCore.DataProtection;
 using Mnemo.Application;
 using Mnemo.Infrastructure;
 using Mnemo.Web.Components;
 using Mnemo.Web.Importing;
+using Mnemo.Web.Rendering;
+using Mnemo.Web.Services;
+
+// Spanish (Uruguay) for sorting, dates and numbers, whatever the server's locale is.
+CultureInfo.DefaultThreadCurrentCulture = CultureInfo.DefaultThreadCurrentUICulture = new CultureInfo("es-UY");
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -24,6 +30,8 @@ var notesDirectory = builder.Configuration["Mnemo:NotesDirectory"]
     ?? Path.Combine(builder.Environment.ContentRootPath, "notes");
 builder.Services.AddSingleton(new NotesFolder(Path.GetFullPath(notesDirectory, builder.Environment.ContentRootPath)));
 builder.Services.AddHostedService<ImportNotesOnStartup>();
+builder.Services.AddSingleton<MarkdownRenderer>();
+builder.Services.AddSingleton<ServiceRunner>();
 
 var app = builder.Build();
 
