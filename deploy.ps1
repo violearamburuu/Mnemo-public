@@ -37,7 +37,12 @@ Invoke-Step 'Send image to server' {
 
 Invoke-Step 'Prepare server folder' { Invoke-Remote "mkdir -p $RemoteDir/data $RemoteDir/notes" }
 Invoke-Step 'Copy compose.yaml' { scp @SshOptions -q compose.yaml "${Server}:apps/mnemo/compose.yaml" }
-Invoke-Step 'Start container' { Invoke-Remote "cd $RemoteDir && docker compose up -d --remove-orphans && docker image prune -f > /dev/null" }
+# --force-recreate: compose doesn't notice that the local "latest" tag now points to a new image.
+Invoke-Step 'Start container' { Invoke-Remote "cd $RemoteDir && docker compose up -d --force-recreate --remove-orphans && docker image prune -f > /dev/null" }
+
+Invoke-Step 'Check running image' {
+    Invoke-Remote "test `$(docker inspect -f {{.Image}} mnemo) = `$(docker image inspect -f {{.Id}} ${Image}:$version) || { echo container is not running ${Image}:$version; exit 1; }"
+}
 
 Invoke-Step 'Wait for /health' {
     # No double quotes in remote commands: PowerShell 5.1 drops them when calling native programs.
