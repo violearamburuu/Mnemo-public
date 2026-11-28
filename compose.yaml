@@ -1,0 +1,32 @@
+# Runs on the server in ~/apps/mnemo/ (copied there by deploy.ps1).
+# The image is built on the PC and loaded with `docker load`; nothing is built on the server.
+services:
+  mnemo:
+    image: mnemo:latest
+    container_name: mnemo
+    restart: unless-stopped
+    # Same uid/gid as your user on the server, so the app can write to the ./data bind mount.
+    user: "1000:1000"
+    ports:
+      - "8090:8080"
+    env_file:
+      - path: .env          # LITELLM_API_KEY, created by hand on the server
+        required: false
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      TZ: America/Montevideo
+      LITELLM_BASE_URL: http://litellm:4000
+      Mnemo__DataDirectory: /app/data
+      Mnemo__NotesDirectory: /app/notes
+      # Keep the .NET heap well under the container limit on this small server.
+      DOTNET_gcServer: "0"
+      DOTNET_GCHeapHardLimit: "0xB400000"   # 180 MB
+    volumes:
+      - ./data:/app/data
+      - ./notes:/app/notes:ro
+    networks: [ai]
+    mem_limit: 256m
+
+networks:
+  ai:
+    external: true

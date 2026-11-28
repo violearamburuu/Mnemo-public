@@ -1,0 +1,14 @@
+**/bin/
+**/obj/
+.git/
+.vs/
+.vscode/
+.idea/
+tests/
+sample-notes/
+notes/
+data/
+.env
+*.md
+deploy.ps1
+compose.yaml

@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.DataProtection;
 using Mnemo.Web.Components;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -5,6 +6,14 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddRazorComponents()
     .AddInteractiveServerComponents();
 builder.Services.AddHealthChecks();
+
+// Persist data protection keys (antiforgery, circuit state) in the data volume,
+// so open pages keep working after the container restarts.
+var dataDirectory = builder.Configuration["Mnemo:DataDirectory"]
+    ?? Path.Combine(builder.Environment.ContentRootPath, "data");
+builder.Services.AddDataProtection()
+    .SetApplicationName("Mnemo")
+    .PersistKeysToFileSystem(new DirectoryInfo(Path.Combine(dataDirectory, "keys")));
 
 var app = builder.Build();
 
