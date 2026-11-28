@@ -1,0 +1,7 @@
+* text=auto eol=lf
+*.ps1 text eol=crlf
+*.png binary
+*.ico binary
+*.woff2 binary
+# Notion exports keep their original line endings (CRLF), the importer normalizes them.
+sample-notes/** -text
