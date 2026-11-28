@@ -79,6 +79,16 @@ public sealed class PageTests : IClassFixture<PageTests.Fixture>
         Assert.Contains("Varianza", html);
     }
 
+    [Fact]
+    public async Task Pages_LinkTheHomeScreenManifestAndIcon()
+    {
+        var html = await _fixture.Client.GetStringAsync("/");
+
+        Assert.Contains("<link rel=\"manifest\" href=\"manifest.webmanifest\"", html);
+        Assert.Contains("rel=\"apple-touch-icon\"", html);
+        Assert.Contains("apple-mobile-web-app-capable", html);
+    }
+
     [Theory]
     [InlineData("/apuntes/999", "No existe esa materia.")]
     [InlineData("/apuntes/nota/999", "No existe esa nota.")]
