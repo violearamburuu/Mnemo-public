@@ -43,7 +43,7 @@ public sealed class StructuredLlmCaller(ILlmClient client)
         T? parsed;
         try
         {
-            parsed = JsonSerializer.Deserialize<T>(ExtractJsonObject(reply), JsonOptions);
+            parsed = JsonSerializer.Deserialize<T>(LatexJsonRepair.Repair(ExtractJsonObject(reply)), JsonOptions);
         }
         catch (JsonException exception)
         {
