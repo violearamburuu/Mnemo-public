@@ -35,6 +35,12 @@
   --warning-soft: #fdf4e3;
   --danger: #c0392b;
   --danger-soft: #fdecea;
+  --danger-border: #f5c6c0;
+  --warning-border: #f3dfb5;
+  --warning-text: #7a5212;
+  --on-accent: #fff;
+  --input: #fff;
+  --code-background: #2a1e24;
   --radius: 20px;
   --radius-small: 12px;
   --shadow: 0 1px 2px rgba(42, 30, 36, 0.04), 0 8px 24px rgba(214, 69, 126, 0.06);
@@ -42,6 +48,34 @@
   color: var(--text);
   background: var(--background);
   -webkit-text-size-adjust: 100%;
+  color-scheme: light;
+}
+
+/* Dark mode: a darker, muted plum-grey instead of the bright pink.
+   mnemo.js sets data-theme on <html> from the toggle (saved in localStorage) or the system setting. */
+:root[data-theme="dark"] {
+  --background: #342830;
+  --card: #3d3139;
+  --border: #4e3c47;
+  --accent: #c98aa8;
+  --accent-text: #dba9c1;
+  --accent-soft: #4a3742;
+  --text: #ece0e7;
+  --muted: #b39aa8;
+  --success: #7cc49a;
+  --success-soft: #2c3b32;
+  --warning: #e0b46a;
+  --warning-soft: #3f3527;
+  --danger: #e88a80;
+  --danger-soft: #45292b;
+  --danger-border: #6b3a38;
+  --warning-border: #5e4b2c;
+  --warning-text: #e8c98a;
+  --on-accent: #2a1e24;
+  --input: #2f242b;
+  --code-background: #241b21;
+  --shadow: 0 1px 2px rgba(0, 0, 0, 0.2), 0 8px 24px rgba(0, 0, 0, 0.18);
+  color-scheme: dark;
 }
 
 * {
@@ -125,7 +159,7 @@ a { color: var(--accent-text); }
 .input {
   font: inherit;
   color: inherit;
-  background: #fff;
+  background: var(--input);
   border: 1px solid var(--border);
   border-radius: var(--radius-small);
   padding: 0.7rem 0.85rem;
@@ -164,7 +198,7 @@ textarea.input {
   border-radius: 999px;
   padding: 0.7rem 1.3rem;
   background: var(--accent);
-  color: #fff;
+  color: var(--on-accent);
   cursor: pointer;
   text-decoration: none;
   display: inline-flex;
@@ -193,8 +227,8 @@ textarea.input {
 }
 
 .status.info { background: var(--accent-soft); border-color: var(--border); }
-.status.error { background: var(--danger-soft); border-color: #f5c6c0; color: var(--danger); }
-.status.warning { background: var(--warning-soft); border-color: #f3dfb5; color: #7a5212; }
+.status.error { background: var(--danger-soft); border-color: var(--danger-border); color: var(--danger); }
+.status.warning { background: var(--warning-soft); border-color: var(--warning-border); color: var(--warning-text); }
 
 .spinner {
   width: 1rem;
@@ -257,7 +291,7 @@ textarea.input {
 }
 
 .markdown pre {
-  background: #2a1e24;
+  background: var(--code-background);
   color: #fbeef3;
   border-radius: var(--radius-small);
   padding: 0.9rem 1rem;
@@ -266,7 +300,7 @@ textarea.input {
 
 .markdown pre code { background: none; padding: 0; color: inherit; }
 
-/* A ```mermaid block once mnemo.js has drawn it. */
+/* A ```mermaid block once mnemo.js has drawn it. It stays white in dark mode too: the diagram colors are light. */
 .markdown pre.diagram {
   background: #fff;
   border: 1px solid var(--border);

@@ -49,8 +49,40 @@
 
 .nav ::deep .nav-link.active {
   background: var(--accent);
-  color: #fff;
+  color: var(--on-accent);
 }
+
+/* Light/dark toggle: shows the moon in light mode and the sun in dark mode. */
+.theme-toggle {
+  font: inherit;
+  font-size: 1.05rem;
+  line-height: 1;
+  width: 2.3rem;
+  height: 2.3rem;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--card);
+  color: var(--muted);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+/* Desktop: Mnemo · tabs · toggle. Phone (tabs wrap to their own line): Mnemo and the toggle on top, tabs below. */
+.nav { margin-left: auto; }
+
+@media (max-width: 560px) {
+  .nav { order: 2; margin-left: 0; }
+  .theme-toggle { order: 1; }
+}
+
+.theme-toggle:hover { color: var(--accent-text); border-color: var(--accent); }
+
+.theme-icon-light { display: none; }
+:root[data-theme="dark"] .theme-icon-light { display: inline; }
+:root[data-theme="dark"] .theme-icon-dark { display: none; }
 
 .app-main {
   display: flex;

@@ -106,6 +106,27 @@
     });
   }
 
+  // Light/dark mode. App.razor sets data-theme on <html> before the page is drawn; this keeps the browser
+  // bar color in step and handles the header button. The choice is saved per browser.
+  const themeColors = { light: "#FFF7F9", dark: "#342830" };
+
+  function applyTheme(theme) {
+    document.documentElement.dataset.theme = theme;
+    document.querySelector('meta[name="theme-color"]')?.setAttribute("content", themeColors[theme]);
+  }
+
+  applyTheme(document.documentElement.dataset.theme === "dark" ? "dark" : "light");
+
+  document.addEventListener("click", (event) => {
+    if (!event.target.closest("[data-theme-toggle]")) {
+      return;
+    }
+
+    const next = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
+    localStorage.setItem("mnemo.theme", next);
+    applyTheme(next);
+  });
+
   document.addEventListener("DOMContentLoaded", () => {
     renderMath(document.body);
     renderDiagrams(document.body);
