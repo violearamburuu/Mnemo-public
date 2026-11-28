@@ -16,8 +16,8 @@ TestResults/
 .env
 .env.*
 !.env.example
-notes/
-data/
+/notes/
+/data/
 *.db
 *.db-shm
 *.db-wal

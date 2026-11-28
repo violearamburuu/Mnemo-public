@@ -1,0 +1,74 @@
+@page "/apuntes/nota/{NoteId:int}"
+@implements IDisposable
+@inject ServiceRunner Runner
+@inject IJSRuntime JS
+
+<PageTitle>@(_note?.Title ?? "Nota") · Mnemo</PageTitle>
+
+@if (_loading)
+{
+    <p class="muted"><span class="spinner"></span> Cargando…</p>
+}
+else if (_note is null)
+{
+    <a class="small" href="apuntes">← Todas las materias</a>
+    <div class="status warning">No existe esa nota. Puede que se haya borrado en la última importación.</div>
+}
+else
+{
+    <a class="small" href="apuntes/@_note.SubjectId">← @_note.SubjectName</a>
+    <section class="page-intro">
+        <h1>@_note.Title</h1>
+    </section>
+
+    @foreach (var chunk in _note.Chunks)
+    {
+        <article class="card chunk" id="chunk-@chunk.Id">
+            @if (!chunk.HeadingPath.IsEmpty)
+            {
+                <h2 class="chunk-heading">
+                    @foreach (var parent in chunk.HeadingPath.Segments.SkipLast(1))
+                    {
+                        <InlineTex Class="muted" Text="@($"{parent} › ")" />
+                    }
+                    <InlineTex Text="@chunk.HeadingPath.Last" />
+                </h2>
+            }
+            <MarkdownView Markdown="@chunk.Text" />
+        </article>
+    }
+}
+
+@code {
+    private readonly CancellationTokenSource _cancellation = new();
+    private NoteDetails? _note;
+    private bool _loading = true;
+    private bool _scrollPending;
+
+    [Parameter] public int NoteId { get; set; }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        _loading = true;
+        _note = await Runner.RunAsync<INotesCatalog, NoteDetails?>(
+            catalog => catalog.GetNoteAsync(NoteId, _cancellation.Token));
+        _loading = false;
+        _scrollPending = true;
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        // A citation links to "#chunk-<id>"; the chunks load after navigation, so scroll once they're on the page.
+        if (_scrollPending && _note is not null && RendererInfo.IsInteractive)
+        {
+            _scrollPending = false;
+            await JS.InvokeVoidAsync("mnemo.scrollToHash");
+        }
+    }
+
+    public void Dispose()
+    {
+        _cancellation.Cancel();
+        _cancellation.Dispose();
+    }
+}

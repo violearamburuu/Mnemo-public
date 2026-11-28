@@ -1,0 +1,57 @@
+@page "/apuntes/{SubjectId:int}"
+@implements IDisposable
+@inject ServiceRunner Runner
+
+<PageTitle>@(_subject?.Name ?? "Materia") · Mnemo</PageTitle>
+
+<a class="small" href="apuntes">← Todas las materias</a>
+
+@if (_loading)
+{
+    <p class="muted"><span class="spinner"></span> Cargando…</p>
+}
+else if (_subject is null)
+{
+    <div class="status warning">No existe esa materia.</div>
+}
+else
+{
+    <section class="page-intro">
+        <h1>@_subject.Name</h1>
+        <p class="muted">@_subject.Notes.Count @(_subject.Notes.Count == 1 ? "nota" : "notas")</p>
+    </section>
+
+    <ul class="card-list">
+        @foreach (var note in _subject.Notes)
+        {
+            <li>
+                <a class="card card-link" href="apuntes/nota/@note.Id">
+                    <strong>@note.Title</strong>
+                    <span class="muted small">@note.ChunkCount @(note.ChunkCount == 1 ? "sección" : "secciones")</span>
+                </a>
+            </li>
+        }
+    </ul>
+}
+
+@code {
+    private readonly CancellationTokenSource _cancellation = new();
+    private SubjectDetails? _subject;
+    private bool _loading = true;
+
+    [Parameter] public int SubjectId { get; set; }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        _loading = true;
+        _subject = await Runner.RunAsync<INotesCatalog, SubjectDetails?>(
+            catalog => catalog.GetSubjectAsync(SubjectId, _cancellation.Token));
+        _loading = false;
+    }
+
+    public void Dispose()
+    {
+        _cancellation.Cancel();
+        _cancellation.Dispose();
+    }
+}

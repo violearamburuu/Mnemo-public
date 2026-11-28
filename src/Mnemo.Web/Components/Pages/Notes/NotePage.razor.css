@@ -1,0 +1,13 @@
+.chunk {
+  scroll-margin-top: 1rem;
+}
+
+.chunk-heading {
+  font-size: 1.05rem;
+}
+
+.chunk:target,
+.chunk.highlight {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft), var(--shadow);
+}

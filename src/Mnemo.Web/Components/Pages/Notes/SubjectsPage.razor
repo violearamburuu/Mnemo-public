@@ -1,0 +1,117 @@
+@page "/apuntes"
+@using Mnemo.Application.Importing
+@using Mnemo.Web.Importing
+@implements IDisposable
+@inject ServiceRunner Runner
+@inject NotesFolder NotesFolder
+
+<PageTitle>Apuntes · Mnemo</PageTitle>
+
+<section class="page-intro">
+    <h1>Tus apuntes</h1>
+    <p class="muted">Cada carpeta de tu exportación de Notion es una materia. Las materias nunca se mezclan.</p>
+</section>
+
+<div class="card">
+    <div class="import-row">
+        <div>
+            <h2>Importar</h2>
+            <p class="muted small">Lee la carpeta de notas otra vez: agrega lo nuevo, actualiza lo que cambió y borra lo que ya no está.</p>
+        </div>
+        <button class="button secondary" @onclick="ImportAsync" disabled="@_importing">
+            @if (_importing)
+            {
+                <span class="spinner"></span><span>Importando…</span>
+            }
+            else
+            {
+                <span>Importar ahora</span>
+            }
+        </button>
+    </div>
+    @if (_report is not null)
+    {
+        <div class="status info small" role="status">
+            @_report.Subjects materias, @_report.TotalNotes notas: @_report.Added nuevas, @_report.Updated actualizadas,
+            @_report.Unchanged sin cambios, @_report.Removed borradas.
+            @if (_report.FailedFiles.Count > 0)
+            {
+                <br /><strong>No se pudieron leer:</strong> @string.Join(", ", _report.FailedFiles)
+            }
+        </div>
+    }
+    @if (_error is not null)
+    {
+        <div class="status error small" role="alert">@_error</div>
+    }
+</div>
+
+@if (_subjects is null)
+{
+    <p class="muted"><span class="spinner"></span> Cargando materias…</p>
+}
+else if (_subjects.Count == 0)
+{
+    <div class="status info">Todavía no hay apuntes. Copiá tu exportación de Notion a la carpeta de notas y tocá "Importar ahora".</div>
+}
+else
+{
+    <ul class="card-list">
+        @foreach (var subject in _subjects)
+        {
+            <li>
+                <a class="card card-link" href="apuntes/@subject.Id">
+                    <strong>@subject.Name</strong>
+                    <span class="muted small">@subject.NoteCount @(subject.NoteCount == 1 ? "nota" : "notas")</span>
+                </a>
+            </li>
+        }
+    </ul>
+}
+
+@code {
+    private readonly CancellationTokenSource _cancellation = new();
+    private IReadOnlyList<SubjectSummary>? _subjects;
+    private ImportReport? _report;
+    private string? _error;
+    private bool _importing;
+
+    protected override Task OnInitializedAsync() => LoadSubjectsAsync();
+
+    private async Task LoadSubjectsAsync()
+    {
+        _subjects = await Runner.RunAsync<INotesCatalog, IReadOnlyList<SubjectSummary>>(
+            catalog => catalog.GetSubjectsAsync(_cancellation.Token));
+    }
+
+    private async Task ImportAsync()
+    {
+        _importing = true;
+        _error = null;
+        _report = null;
+        try
+        {
+            _report = await Runner.RunAsync<INotesImporter, ImportReport>(
+                importer => importer.ImportAsync(NotesFolder.Path, _cancellation.Token));
+            await LoadSubjectsAsync();
+        }
+        catch (DirectoryNotFoundException)
+        {
+            _error = "No encuentro la carpeta de notas en el servidor. No se borró nada.";
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            _error = ErrorMessages.For(exception);
+        }
+        finally
+        {
+            _importing = false;
+        }
+    }
+
+    public void Dispose()
+    {
+        _cancellation.Cancel();
+        _cancellation.Dispose();
+    }
+}
