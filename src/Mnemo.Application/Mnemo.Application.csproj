@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <ProjectReference Include="..\Mnemo.Domain\Mnemo.Domain.csproj" />
+  </ItemGroup>
+</Project>

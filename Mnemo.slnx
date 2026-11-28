@@ -1,0 +1,11 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Mnemo.Application/Mnemo.Application.csproj" />
+    <Project Path="src/Mnemo.Domain/Mnemo.Domain.csproj" />
+    <Project Path="src/Mnemo.Infrastructure/Mnemo.Infrastructure.csproj" />
+    <Project Path="src/Mnemo.Web/Mnemo.Web.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Mnemo.Tests/Mnemo.Tests.csproj" />
+  </Folder>
+</Solution>
