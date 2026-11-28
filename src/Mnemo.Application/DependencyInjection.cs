@@ -1,5 +1,6 @@
 using Microsoft.Extensions.DependencyInjection;
 using Mnemo.Application.Asking;
+using Mnemo.Application.Cards;
 using Mnemo.Application.Exams;
 using Mnemo.Application.Importing;
 using Mnemo.Application.Llm;
@@ -17,6 +18,8 @@ public static class DependencyInjection
         services.AddSingleton<ExamChunkSampler>();
         services.AddScoped<ExamGenerator>();
         services.AddScoped<ExamGrader>();
+        services.AddScoped<CardGenerator>();
+        services.AddScoped<CardStudyService>();
         return services;
     }
 }

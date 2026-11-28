@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
+using Mnemo.Domain.Cards;
 using Mnemo.Domain.Exams;
 using Mnemo.Domain.Notes;
 using Mnemo.Domain.Subjects;
@@ -12,6 +13,8 @@ public class MnemoDbContext(DbContextOptions<MnemoDbContext> options) : DbContex
     public DbSet<Note> Notes => Set<Note>();
     public DbSet<Chunk> Chunks => Set<Chunk>();
     public DbSet<ExamAttempt> ExamAttempts => Set<ExamAttempt>();
+    public DbSet<Card> Cards => Set<Card>();
+    public DbSet<CardReview> CardReviews => Set<CardReview>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

@@ -25,6 +25,8 @@ public sealed class MnemoDbContextTests : IDisposable
         Assert.Contains("Notes", tables);
         Assert.Contains("Chunks", tables);
         Assert.Contains("ExamAttempts", tables);
+        Assert.Contains("Cards", tables);
+        Assert.Contains("CardReviews", tables);
         Assert.Contains("ChunksFts", tables);
         Assert.Empty(context.Database.GetPendingMigrations());
     }

@@ -16,6 +16,76 @@ namespace Mnemo.Infrastructure.Persistence.Migrations
 #pragma warning disable 612, 618
             modelBuilder.HasAnnotation("ProductVersion", "10.0.15");
 
+            modelBuilder.Entity("Mnemo.Domain.Cards.Card", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Back")
+                        .IsRequired()
+                        .HasMaxLength(2000)
+                        .HasColumnType("TEXT");
+
+                    b.Property<long>("CreatedAt")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Front")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("TEXT");
+
+                    b.Property<int?>("SourceChunkId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("SourceHeading")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<int?>("SourceNoteId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("SourceNoteTitle")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("SubjectId")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("SourceChunkId");
+
+                    b.HasIndex("SourceNoteId");
+
+                    b.HasIndex("SubjectId", "SourceNoteId");
+
+                    b.ToTable("Cards");
+                });
+
+            modelBuilder.Entity("Mnemo.Domain.Cards.CardReview", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("CardId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Rating")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<long>("ReviewedAt")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CardId", "ReviewedAt");
+
+                    b.ToTable("CardReviews");
+                });
+
             modelBuilder.Entity("Mnemo.Domain.Exams.ExamAttempt", b =>
                 {
                     b.Property<int>("Id")
@@ -153,6 +223,34 @@ namespace Mnemo.Infrastructure.Persistence.Migrations
                         .IsUnique();
 
                     b.ToTable("Subjects");
+                });
+
+            modelBuilder.Entity("Mnemo.Domain.Cards.Card", b =>
+                {
+                    b.HasOne("Mnemo.Domain.Notes.Chunk", null)
+                        .WithMany()
+                        .HasForeignKey("SourceChunkId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("Mnemo.Domain.Notes.Note", null)
+                        .WithMany()
+                        .HasForeignKey("SourceNoteId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("Mnemo.Domain.Subjects.Subject", null)
+                        .WithMany()
+                        .HasForeignKey("SubjectId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Mnemo.Domain.Cards.CardReview", b =>
+                {
+                    b.HasOne("Mnemo.Domain.Cards.Card", null)
+                        .WithMany()
+                        .HasForeignKey("CardId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("Mnemo.Domain.Exams.ExamAttempt", b =>

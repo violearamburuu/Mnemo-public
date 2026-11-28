@@ -1,3 +1,4 @@
+using Mnemo.Application.Cards;
 using Mnemo.Application.Exams;
 using Mnemo.Application.Llm;
 
@@ -9,7 +10,8 @@ public static class ErrorMessages
     public static string For(Exception exception) => exception switch
     {
         LlmException llm => For(llm.Kind),
-        NoNotesForExamException => "No hay apuntes en esta materia (o nota) para armar un examen.",
+        NoNotesForExamException => "No hay apuntes en esta materia (o nota) para armar preguntas.",
+        CardNotFoundException => "Esa tarjeta ya no existe (puede que se haya borrado al importar). Empezá un repaso nuevo.",
         ArgumentException => "Revisá lo que escribiste: está vacío o es demasiado largo.",
         _ => "Algo salió mal. Probá de nuevo en un rato.",
     };

@@ -1,5 +1,6 @@
 using Microsoft.Extensions.DependencyInjection;
 using Mnemo.Application.Asking;
+using Mnemo.Application.Cards;
 using Mnemo.Application.Exams;
 using Mnemo.Application.Importing;
 using Mnemo.Application.Llm;
@@ -18,6 +19,8 @@ public class ServiceRegistrationTests(MnemoWebApplicationFactory factory) : ICla
     [InlineData(typeof(AskService))]
     [InlineData(typeof(ExamGenerator))]
     [InlineData(typeof(ExamGrader))]
+    [InlineData(typeof(CardGenerator))]
+    [InlineData(typeof(CardStudyService))]
     public void Service_CanBeResolved(Type serviceType)
     {
         using var scope = factory.Services.CreateScope();
