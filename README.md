@@ -97,7 +97,20 @@ notes/
   (`appsettings.Development.json`); on the server it is `~/apps/mnemo/notes/`.
 - Re-importing is safe: unchanged files are skipped (SHA-256 of the content), changed files replace their
   chunks, deleted files are removed. A missing notes folder deletes nothing.
-- Only `.md` files are read (CSV and images are ignored). Subjects never mix: a note belongs to exactly one subject.
+- Only `.md` files are imported. Images (`.png`, `.jpg`, `.gif`, `.webp`) next to a note are shown on its page
+  (served by `/apuntes/archivo/{noteId}/...`, only from inside the notes folder); the AI only reads the text.
+- Notion HTML is cleaned on import: `<aside>` callouts become `>` quotes, `<u>` and the Notion icon `<img>` are
+  removed, `<br>` in tables becomes ` · `. Code blocks are left as they are.
+- Subjects never mix: a note belongs to exactly one subject.
+
+**Notion "export page" zips** (one zip per page, `.md` + images at the zip root): unzip each one into **its own
+folder** inside the subject folder, or the `image.png` files of different pages overwrite each other:
+
+```
+notes/Software Design/
+  Patrones GOF - Creacionales 3ecc…/Patrones GOF - Creacionales 3ecc….md
+  Patrones GOF - Creacionales 3ecc…/image.png
+```
 
 To update the notes on the server, copy the export there and restart the container:
 
