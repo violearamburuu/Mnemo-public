@@ -18,7 +18,7 @@ builder.Services.AddDataProtection()
     .SetApplicationName("Mnemo")
     .PersistKeysToFileSystem(new DirectoryInfo(Path.Combine(dataDirectory, "keys")));
 builder.Services.AddApplication();
-builder.Services.AddInfrastructure(dataDirectory);
+builder.Services.AddInfrastructure(builder.Configuration, dataDirectory);
 
 var notesDirectory = builder.Configuration["Mnemo:NotesDirectory"]
     ?? Path.Combine(builder.Environment.ContentRootPath, "notes");
