@@ -39,6 +39,14 @@
   text-decoration: none;
 }
 
+/* Four tabs must fit on an iPhone screen. */
+@media (max-width: 420px) {
+  .nav ::deep .nav-link {
+    padding: 0.4rem 0.6rem;
+    font-size: 0.86rem;
+  }
+}
+
 .nav ::deep .nav-link.active {
   background: var(--accent);
   color: #fff;

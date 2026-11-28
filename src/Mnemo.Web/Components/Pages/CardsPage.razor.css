@@ -1,0 +1,66 @@
+.deck-summary {
+  margin: 0;
+}
+
+.progress {
+  margin: 0 0 0.5rem;
+}
+
+.flashcard {
+  min-height: 12rem;
+  font-size: 1.08rem;
+}
+
+.side-label {
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--accent-text);
+}
+
+.answer {
+  border-top: 1px solid var(--border);
+  padding-top: 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+/* Three equal buttons, easy to hit with a thumb on the phone. */
+.ratings {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.5rem;
+}
+
+.rating {
+  justify-content: center;
+  padding-left: 0.5rem;
+  padding-right: 0.5rem;
+}
+
+.rating.forgot { background: var(--danger-soft); color: var(--danger); }
+.rating.partial { background: var(--warning-soft); color: var(--warning); }
+.rating.knew { background: var(--success-soft); color: var(--success); }
+.rating:hover { filter: brightness(0.96); }
+
+/* Same summary card as the exam results. */
+.score-card {
+  align-items: center;
+  text-align: center;
+  gap: 0.2rem;
+}
+
+.score {
+  font-size: 2.6rem;
+  font-weight: 800;
+  color: var(--accent);
+  line-height: 1.1;
+}
+
+.score small {
+  font-size: 1rem;
+  color: var(--muted);
+  font-weight: 600;
+}

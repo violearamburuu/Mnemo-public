@@ -1,0 +1,309 @@
+@page "/tarjetas"
+@using Mnemo.Application.Cards
+@using Mnemo.Domain.Cards
+@implements IDisposable
+@inject ServiceRunner Runner
+
+<PageTitle>Tarjetas · Mnemo</PageTitle>
+
+<section class="page-intro">
+    <h1>Tarjetas</h1>
+    <p class="muted">Repaso rápido: mirá la pregunta, pensá la respuesta, dala vuelta y decí si la sabías.</p>
+</section>
+
+@if (_subjects is null)
+{
+    <p class="muted"><span class="spinner"></span> Cargando materias…</p>
+}
+else if (_subjects.Count == 0)
+{
+    <div class="status info">Todavía no hay apuntes importados. Andá a <a href="apuntes">Apuntes</a> para importarlos.</div>
+}
+else if (_session is null)
+{
+    <div class="card">
+        <SubjectPicker Subjects="_subjects" @bind-SelectedId="_subjectId" @bind-SelectedId:after="OnSubjectChangedAsync" Disabled="_busy" />
+        <label class="field">
+            <span class="field-label">Tema (opcional)</span>
+            <select class="input" @bind="_noteId" @bind:after="LoadOverviewAsync" disabled="@_busy">
+                <option value="">Toda la materia</option>
+                @foreach (var note in _notes)
+                {
+                    <option value="@note.Id">@note.Title</option>
+                }
+            </select>
+        </label>
+
+        @if (_overview is not null)
+        {
+            <p class="deck-summary">
+                @if (_overview.TotalCount == 0)
+                {
+                    <span class="muted">Todavía no hay tarjetas acá. Creá las primeras con tus apuntes.</span>
+                }
+                else
+                {
+                    <strong>@Plural(_overview.TotalCount, "tarjeta", "tarjetas")</strong>
+                    <span class="muted"> · @Plural(_overview.NewCount, "nueva", "nuevas") · @_overview.ForgottenCount para reforzar</span>
+                }
+            </p>
+        }
+
+        <div class="actions">
+            @if (_overview is { TotalCount: > 0 })
+            {
+                <button class="button" @onclick="StartSession" disabled="@_busy">Repasar @_overview.Session.Count</button>
+            }
+            <button class="button @(_overview is { TotalCount: > 0 } ? "secondary" : "")" @onclick="CreateCardsAsync"
+                    disabled="@(_busy || _subjectId is null)">
+                @if (_busy)
+                {
+                    <span class="spinner"></span><span>Creando tarjetas…</span>
+                }
+                else
+                {
+                    <span>Crear @CardRequest.DefaultCardCount tarjetas</span>
+                }
+            </button>
+        </div>
+    </div>
+
+    @if (_message is not null)
+    {
+        <div class="status info" role="status">@_message</div>
+    }
+}
+else if (_current is not null)
+{
+    <p class="muted small progress">Tarjeta @(_position + 1) de @_session.Count</p>
+
+    <div class="card flashcard">
+        <span class="side-label">Pregunta</span>
+        <MarkdownView Markdown="@_current.Front" Class="front" />
+
+        @if (_revealed)
+        {
+            <div class="answer">
+                <span class="side-label">Respuesta</span>
+                <MarkdownView Markdown="@_current.Back" />
+                @if (_current.SourceNoteId is { } noteId)
+                {
+                    <a class="small" href="@SourceHref(noteId, _current.SourceChunkId)">
+                        Ver en tus apuntes: <InlineTex Text="@SourceLabel(_current)" />
+                    </a>
+                }
+            </div>
+        }
+    </div>
+
+    @if (!_revealed)
+    {
+        <div class="actions">
+            <button class="button" @onclick="() => _revealed = true">Mostrar respuesta</button>
+            <button class="button secondary" @onclick="EndSessionAsync">Terminar</button>
+        </div>
+    }
+    else
+    {
+        <div class="ratings" role="group" aria-label="¿La sabías?">
+            <button class="button rating forgot" @onclick="() => RateAsync(CardRating.Forgot)" disabled="@_busy">No la sabía</button>
+            <button class="button rating partial" @onclick="() => RateAsync(CardRating.Partial)" disabled="@_busy">Más o menos</button>
+            <button class="button rating knew" @onclick="() => RateAsync(CardRating.Knew)" disabled="@_busy">La sabía</button>
+        </div>
+    }
+}
+else
+{
+    <div class="card score-card">
+        <span class="muted">Repaso terminado</span>
+        <span class="score">@_tally.GetValueOrDefault(CardRating.Knew)<small>/@_reviewedCards.Count</small></span>
+        <span class="muted small">
+            La sabías: @_tally.GetValueOrDefault(CardRating.Knew) · Más o menos: @_tally.GetValueOrDefault(CardRating.Partial) ·
+            No: @_tally.GetValueOrDefault(CardRating.Forgot)
+        </span>
+    </div>
+    <div class="actions">
+        <button class="button" @onclick="RestartAsync">Otro repaso</button>
+        <button class="button secondary" @onclick="EndSessionAsync">Volver</button>
+    </div>
+}
+
+@if (_error is not null)
+{
+    <div class="status error" role="alert">@_error</div>
+}
+
+@code {
+    private readonly CancellationTokenSource _cancellation = new();
+    private readonly Dictionary<CardRating, int> _tally = [];
+    private readonly HashSet<int> _reviewedCards = [];
+    private readonly HashSet<int> _requeuedCards = [];
+    private IReadOnlyList<SubjectSummary>? _subjects;
+    private IReadOnlyList<NoteSummary> _notes = [];
+    private int? _subjectId;
+    private int? _noteId;
+    private DeckOverview? _overview;
+    private List<DeckCard>? _session;
+    private int _position;
+    private bool _revealed;
+    private bool _busy;
+    private string? _message;
+    private string? _error;
+
+    private DeckCard? _current => _session is not null && _position < _session.Count ? _session[_position] : null;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _subjects = await Runner.RunAsync<INotesCatalog, IReadOnlyList<SubjectSummary>>(
+            catalog => catalog.GetSubjectsAsync(_cancellation.Token));
+        if (_subjectId is null && _subjects.Count > 0)
+        {
+            _subjectId = _subjects[0].Id;
+            await OnSubjectChangedAsync();
+        }
+    }
+
+    private async Task OnSubjectChangedAsync()
+    {
+        _noteId = null;
+        _notes = [];
+        _message = null;
+        if (_subjectId is { } subjectId)
+        {
+            var subject = await Runner.RunAsync<INotesCatalog, SubjectDetails?>(
+                catalog => catalog.GetSubjectAsync(subjectId, _cancellation.Token));
+            _notes = subject?.Notes ?? [];
+        }
+
+        await LoadOverviewAsync();
+    }
+
+    private async Task LoadOverviewAsync()
+    {
+        _error = null;
+        if (_subjectId is not { } subjectId)
+        {
+            _overview = null;
+            return;
+        }
+
+        var noteId = _noteId;
+        _overview = await Runner.RunAsync<CardStudyService, DeckOverview>(
+            service => service.GetOverviewAsync(subjectId, noteId, cancellationToken: _cancellation.Token));
+    }
+
+    private async Task CreateCardsAsync()
+    {
+        if (_busy || _subjectId is not { } subjectId)
+        {
+            return;
+        }
+
+        _busy = true;
+        _error = null;
+        _message = null;
+        var noteId = _noteId;
+        try
+        {
+            var created = await Runner.RunAsync<CardGenerator, int>(
+                generator => generator.GenerateAsync(new CardRequest(subjectId, noteId), _cancellation.Token));
+            _message = $"Listo: se crearon {Plural(created, "tarjeta nueva", "tarjetas nuevas")}.";
+            await LoadOverviewAsync();
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            _error = ErrorMessages.For(exception);
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private void StartSession()
+    {
+        if (_overview is null || _overview.Session.Count == 0)
+        {
+            return;
+        }
+
+        _session = [.. _overview.Session];
+        _position = 0;
+        _revealed = false;
+        _message = null;
+        _error = null;
+        _tally.Clear();
+        _reviewedCards.Clear();
+        _requeuedCards.Clear();
+    }
+
+    private async Task RateAsync(CardRating rating)
+    {
+        if (_busy || _current is not { } card)
+        {
+            return;
+        }
+
+        _busy = true;
+        _error = null;
+        try
+        {
+            await Runner.RunAsync<CardStudyService, bool>(async service =>
+            {
+                await service.RateAsync(card.Id, rating, _cancellation.Token);
+                return true;
+            });
+
+            // The tally counts each card once, by its first rating in this session.
+            if (_reviewedCards.Add(card.Id))
+            {
+                _tally[rating] = _tally.GetValueOrDefault(rating) + 1;
+            }
+
+            // A card the student didn't know comes back once at the end of the session.
+            if (rating == CardRating.Forgot && _requeuedCards.Add(card.Id))
+            {
+                _session!.Add(card);
+            }
+
+            _position++;
+            _revealed = false;
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            _error = ErrorMessages.For(exception);
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private async Task RestartAsync()
+    {
+        await LoadOverviewAsync();
+        _session = null;
+        StartSession();
+    }
+
+    private async Task EndSessionAsync()
+    {
+        _session = null;
+        _error = null;
+        await LoadOverviewAsync();
+    }
+
+    private static string SourceHref(int noteId, int? chunkId) =>
+        chunkId is null ? $"apuntes/nota/{noteId}" : $"apuntes/nota/{noteId}#chunk-{chunkId}";
+
+    private static string SourceLabel(DeckCard card) =>
+        string.IsNullOrEmpty(card.SourceHeading) ? card.SourceNoteTitle : $"{card.SourceNoteTitle} › {card.SourceHeading}";
+
+    private static string Plural(int count, string singular, string plural) => $"{count} {(count == 1 ? singular : plural)}";
+
+    public void Dispose()
+    {
+        _cancellation.Cancel();
+        _cancellation.Dispose();
+    }
+}

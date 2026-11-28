@@ -42,6 +42,27 @@ public sealed class PageTests : IClassFixture<PageTests.Fixture>
     }
 
     [Fact]
+    public async Task CardsPage_ShowsTheEmptyDeckAndTheCreateButton()
+    {
+        var html = await _fixture.Client.GetStringAsync("/tarjetas");
+
+        Assert.Contains("Tarjetas", html);
+        Assert.Contains("Machine Learning (2)", html);
+        Assert.Contains("Ensembles</option>", html);
+        Assert.Contains("Todavía no hay tarjetas acá", html);
+        Assert.Contains("Crear 10 tarjetas", html);
+        Assert.DoesNotContain(">Repasar", html);
+    }
+
+    [Fact]
+    public async Task EveryPage_HasTheCardsTab()
+    {
+        var html = await _fixture.Client.GetStringAsync("/");
+
+        Assert.Contains("href=\"tarjetas\"", html);
+    }
+
+    [Fact]
     public async Task NotesPage_ListsSubjectsAndTheImportButton()
     {
         var html = await _fixture.Client.GetStringAsync("/apuntes");
