@@ -152,14 +152,49 @@ public class AskServiceTests
         Assert.Equal([SubjectId], retriever.SearchedSubjects);
     }
 
+    [Fact]
+    public async Task Ask_AddsTheOutlinesOfMatchingNotesAfterTheSections()
+    {
+        var outline = new NoteOutline(7, SubjectId, 70, "Patrones GOF - Creacionales", ["Singleton", "Factory Method", "Builder"]);
+        var llm = new FakeLlmClient().Reply("""
+            {"found": true, "answer": "Vimos Singleton, Factory Method y Builder [3].", "citations": [3]}
+            """);
+        var service = new AskService(new FakeRetriever([Bias, Variance], [outline]), new StructuredLlmCaller(llm), Options);
+
+        var result = await service.AskAsync(SubjectId, "¿Qué patrones creacionales vimos?");
+
+        var prompt = llm.Requests[0].UserPrompt;
+        Assert.Contains("[3] Nota: Patrones GOF - Creacionales — Sección: Índice de la nota", prompt);
+        Assert.Contains("- Singleton\n- Factory Method\n- Builder", prompt.ReplaceLineEndings("\n"));
+        var citation = Assert.Single(result.Citations);
+        Assert.Equal(70, citation.Chunk.ChunkId); // links to the top of the note
+        Assert.Equal(7, citation.Chunk.NoteId);
+    }
+
+    [Fact]
+    public async Task Ask_SkipsOutlinesWithASingleTopic()
+    {
+        var outline = new NoteOutline(7, SubjectId, 70, "Deploy", ["IIS"]);
+        var llm = new FakeLlmClient().Reply("""{"found": true, "answer": "Sí [1].", "citations": [1]}""");
+        var service = new AskService(new FakeRetriever([Bias], [outline]), new StructuredLlmCaller(llm), Options);
+
+        await service.AskAsync(SubjectId, "¿Deploy?");
+
+        Assert.DoesNotContain("Índice de la nota", llm.Requests[0].UserPrompt);
+    }
+
     private static AskService CreateService(FakeLlmClient llm, params RetrievedChunk[] chunks) =>
         new(new FakeRetriever(chunks), new StructuredLlmCaller(llm), Options);
 
     private static RetrievedChunk Chunk(int id, string title, string[] headings, string text) =>
         new(id, NoteId: 1, SubjectId, title, new HeadingPath(headings), text);
 
-    private sealed class FakeRetriever(IReadOnlyList<RetrievedChunk> chunks) : IChunkRetriever
+    private sealed class FakeRetriever(IReadOnlyList<RetrievedChunk> chunks, IReadOnlyList<NoteOutline>? outlines = null) : IChunkRetriever
     {
+        public Task<IReadOnlyList<NoteOutline>> FindOutlinesAsync(
+            int subjectId, string question, int limit = IChunkRetriever.DefaultOutlineLimit, CancellationToken cancellationToken = default) =>
+            Task.FromResult(outlines ?? []);
+
         public List<int> SearchedSubjects { get; } = [];
 
         public Task<IReadOnlyList<RetrievedChunk>> SearchAsync(

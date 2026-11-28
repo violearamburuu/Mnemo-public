@@ -1,6 +1,7 @@
 using System.Text.RegularExpressions;
 using Mnemo.Application.Llm;
 using Mnemo.Application.Retrieval;
+using Mnemo.Domain.Notes;
 
 namespace Mnemo.Application.Asking;
 
@@ -30,11 +31,14 @@ public sealed partial class AskService(IChunkRetriever retriever, StructuredLlmC
             throw new ArgumentException($"The question is longer than {MaxQuestionLength} characters.", nameof(question));
         }
 
-        var chunks = await retriever.SearchAsync(subjectId, question, cancellationToken: cancellationToken);
-        if (chunks.Count == 0)
+        var sections = await retriever.SearchAsync(subjectId, question, cancellationToken: cancellationToken);
+        if (sections.Count == 0)
         {
             return AskResult.NotInNotes; // nothing to ground an answer on: don't even ask the model
         }
+
+        var outlines = await retriever.FindOutlinesAsync(subjectId, question, cancellationToken: cancellationToken);
+        IReadOnlyList<RetrievedChunk> chunks = [.. sections, .. outlines.Where(o => o.Topics.Count >= 2).Select(ToExcerpt)];
 
         var request = new LlmRequest(options.AnswerModel, AskPromptBuilder.SystemPrompt,
             AskPromptBuilder.BuildUserPrompt(question, chunks));
@@ -80,6 +84,12 @@ public sealed partial class AskService(IChunkRetriever retriever, StructuredLlmC
         var citations = validNumbers.Select(number => new Citation(number, chunks[number - 1])).ToList();
         return new AskResult(AskOutcome.Answered, answer, citations);
     }
+
+    /// <summary>A note's list of topics, as one more numbered excerpt. Citing it links to the top of the note.</summary>
+    private static RetrievedChunk ToExcerpt(NoteOutline outline) =>
+        new(outline.FirstChunkId, outline.NoteId, outline.SubjectId, outline.NoteTitle,
+            new HeadingPath([AskPromptBuilder.OutlineHeading]),
+            "Temas de esta nota (solo los títulos, sin detalle):\n" + string.Join("\n", outline.Topics.Select(topic => $"- {topic}")));
 
     /// <summary>Numbers from the "citations" list plus any [n] markers in the text.</summary>
     private static IEnumerable<int> CitedNumbers(AskReply reply)

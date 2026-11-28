@@ -6,6 +6,8 @@ namespace Mnemo.Application.Asking;
 /// <summary>Builds the prompt that makes the model answer only from the numbered excerpts.</summary>
 public static class AskPromptBuilder
 {
+    public const string OutlineHeading = "Índice de la nota";
+
     public const string SystemPrompt = """
         You are Mnemo, a study assistant for a university student in Uruguay.
         You answer ONLY with information found in the numbered excerpts from the student's own notes.
@@ -18,6 +20,10 @@ public static class AskPromptBuilder
         - After each statement, cite the excerpt it comes from with its number in brackets, e.g. [2].
           Only cite numbers that exist. Every answer must cite at least one excerpt.
         - If the excerpts answer only part of the question, answer that part and say what is missing.
+        - Excerpts whose section is "Índice de la nota" list every topic of that note (titles only).
+          When the question asks for a list or an overview (e.g. "¿qué patrones vimos?"), include EVERY
+          relevant item from those lists, not only the ones that have a detailed excerpt; describe the
+          items you have details for and just name the others, suggesting to ask about them one by one.
 
         Reply with a single JSON object, no other text:
         {"found": true or false, "answer": "markdown with [n] citations", "citations": [numbers you cited]}

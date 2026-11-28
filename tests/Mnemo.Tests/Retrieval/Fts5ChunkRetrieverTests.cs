@@ -20,6 +20,7 @@ public sealed class Fts5ChunkRetrieverTests : IAsyncLifetime
     private int _machineLearningId;
     private int _networksId;
     private int _forestsId;
+    private int _designId;
 
     public async Task InitializeAsync()
     {
@@ -30,7 +31,12 @@ public sealed class Fts5ChunkRetrieverTests : IAsyncLifetime
 
         _notes.Write("Bosques/Uno.md", "## Uno\nEn el parque hay un árbol viejo.");
         _notes.Write("Bosques/Muchos.md", "## Muchos\nEn el bosque crecen muchos árboles.");
-        _notes.Write("Redes/Ruteo.md", "# Ruteo\n## Sesgo en las rutas\nEl sesgo del algoritmo de ruteo prefiere rutas cortas.");
+        _notes.Write("Design/Creacionales.md",
+            "# Patrones Creacionales\n## Singleton\nUna sola instancia.\n### Ventajas\nAcceso global.\n## Builder\nConstruye paso a paso.\n## Factory Method\nDelega la creación.");
+        _notes.Write("Design/Estructurales.md",
+            "# Patrones Estructurales\nIntro.\n# Adapter\nAdapta interfaces.\n## Ventajas\nReusa clases.\n# Composite\nÁrbol de objetos.\n# Facade\nSimplifica un subsistema.");
+        _notes.Write("Design/Deploy.md", "# Deploy\n## IIS\nPublicar en IIS.");
+        _notes.Write("Redes/Ruteo.md","# Ruteo\n## Sesgo en las rutas\nEl sesgo del algoritmo de ruteo prefiere rutas cortas.");
 
         var importer = new NotesImporter(_database.CreateContext(), new MarkdownChunker(),
             new FakeTimeProvider(), NullLogger<NotesImporter>.Instance);
@@ -40,6 +46,7 @@ public sealed class Fts5ChunkRetrieverTests : IAsyncLifetime
         _machineLearningId = context.Subjects.Single(s => s.FolderName == "Machine Learning").Id;
         _networksId = context.Subjects.Single(s => s.FolderName == "Redes").Id;
         _forestsId = context.Subjects.Single(s => s.FolderName == "Bosques").Id;
+        _designId = context.Subjects.Single(s => s.FolderName == "Design").Id;
     }
 
     public Task DisposeAsync()
@@ -128,6 +135,35 @@ public sealed class Fts5ChunkRetrieverTests : IAsyncLifetime
         var results = await SearchAsync(_machineLearningId, "\"sesgo*\" AND (varianza) NOT -bias ^col: {x} NEAR(");
 
         Assert.NotEmpty(results);
+    }
+
+    [Fact]
+    public async Task FindOutlines_ListsEveryTopicOfTheMatchingNotes()
+    {
+        var outlines = await new Fts5ChunkRetriever(_database.CreateContext())
+            .FindOutlinesAsync(_designId, "¿Qué patrones vimos?");
+
+        Assert.Equal(["Patrones Creacionales", "Patrones Estructurales"], outlines.Select(o => o.NoteTitle).Order());
+        var creational = outlines.Single(o => o.NoteTitle == "Patrones Creacionales");
+        Assert.Equal(["Singleton", "Builder", "Factory Method"], creational.Topics); // title skipped, ### folded in
+        var structural = outlines.Single(o => o.NoteTitle == "Patrones Estructurales");
+        Assert.Equal(["Adapter", "Composite", "Facade"], structural.Topics);
+        Assert.All(outlines, o => Assert.Equal(_designId, o.SubjectId));
+    }
+
+    [Fact]
+    public async Task FindOutlines_NeverCrossesSubjects()
+    {
+        var outlines = await new Fts5ChunkRetriever(_database.CreateContext())
+            .FindOutlinesAsync(_networksId, "patrones sesgo");
+
+        Assert.Equal(["Ruteo"], outlines.Select(o => o.NoteTitle));
+    }
+
+    [Fact]
+    public async Task FindOutlines_IsEmptyWhenNothingMatches()
+    {
+        Assert.Empty(await new Fts5ChunkRetriever(_database.CreateContext()).FindOutlinesAsync(_designId, "zzzz"));
     }
 
     private Task<IReadOnlyList<RetrievedChunk>> SearchAsync(int subjectId, string question, int limit = IChunkRetriever.DefaultLimit) =>

@@ -44,4 +44,62 @@ public sealed class Fts5ChunkRetriever(MnemoDbContext context) : IChunkRetriever
         var rankById = rankedIds.Select((id, rank) => (id, rank)).ToDictionary(pair => pair.id, pair => pair.rank);
         return chunks.OrderBy(chunk => rankById[chunk.ChunkId]).ToList();
     }
+
+    // bm25() is negative and lower is better, so the lowest sum is the note that matches most, and most strongly.
+    // bm25() only works in the full-text query itself, so the matches are MATERIALIZED before grouping
+    // (otherwise SQLite flattens the CTE into the GROUP BY and refuses the call).
+    private const string NoteSearchSql = """
+        WITH Hits AS MATERIALIZED (
+            SELECT rowid AS ChunkId, bm25(ChunksFts, 3.0, 1.0, 0.0) AS Score
+            FROM ChunksFts
+            WHERE ChunksFts MATCH {0} AND subject_id = {1}
+        )
+        SELECT c.NoteId AS Value
+        FROM Hits
+        JOIN Chunks AS c ON c.Id = Hits.ChunkId
+        GROUP BY c.NoteId
+        ORDER BY SUM(Hits.Score)
+        LIMIT {2}
+        """;
+
+    public async Task<IReadOnlyList<NoteOutline>> FindOutlinesAsync(
+        int subjectId, string question, int limit = IChunkRetriever.DefaultOutlineLimit, CancellationToken cancellationToken = default)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(limit);
+        var query = SpanishQueryBuilder.Build(question);
+        if (query is null)
+        {
+            return [];
+        }
+
+        var noteIds = await context.Database
+            .SqlQueryRaw<int>(NoteSearchSql, query, subjectId, limit)
+            .ToListAsync(cancellationToken);
+        if (noteIds.Count == 0)
+        {
+            return [];
+        }
+
+        var rows = await context.Chunks
+            .Where(chunk => noteIds.Contains(chunk.NoteId))
+            .OrderBy(chunk => chunk.Order)
+            .Select(chunk => new { chunk.Id, chunk.NoteId, chunk.Note!.SubjectId, chunk.Note.Title, chunk.HeadingPath })
+            .ToListAsync(cancellationToken);
+
+        return noteIds
+            .Select(noteId => rows.Where(row => row.NoteId == noteId).ToList())
+            .Where(noteRows => noteRows.Count > 0)
+            .Select(noteRows => new NoteOutline(
+                noteRows[0].NoteId,
+                noteRows[0].SubjectId,
+                noteRows[0].Id,
+                noteRows[0].Title,
+                noteRows
+                    // Notes whose first "#" heading is the title have it at the start of every path: skip it.
+                    .Select(row => row.HeadingPath.Segments.SkipWhile(segment => segment == row.Title).FirstOrDefault())
+                    .OfType<string>()
+                    .Distinct()
+                    .ToList()))
+            .ToList();
+    }
 }
