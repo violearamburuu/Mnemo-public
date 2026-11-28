@@ -41,7 +41,7 @@ public sealed partial class MarkdownChunker
     }
 
     private static string Normalize(string markdown) =>
-        markdown.TrimStart('﻿').Replace("\r\n", "\n").Replace('\r', '\n');
+        NotionMarkup.Clean(markdown.TrimStart('﻿').Replace("\r\n", "\n").Replace('\r', '\n'));
 
     private static List<Section> ReadSections(string markdown, out string? title)
     {

@@ -1,5 +1,6 @@
 @page "/apuntes/nota/{NoteId:int}"
 @implements IDisposable
+@using Mnemo.Web.Importing
 @inject ServiceRunner Runner
 @inject IJSRuntime JS
 
@@ -34,7 +35,7 @@ else
                     <InlineTex Text="@chunk.HeadingPath.Last" />
                 </h2>
             }
-            <MarkdownView Markdown="@chunk.Text" />
+            <MarkdownView Markdown="@chunk.Text" ImageBaseUrl="@NoteFilesEndpoint.BaseUrl(_note.Id)" />
         </article>
     }
 }

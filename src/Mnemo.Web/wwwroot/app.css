@@ -224,6 +224,16 @@ textarea.input {
 
 /* Rendered Markdown (notes and answers) */
 .markdown { overflow-wrap: anywhere; }
+
+.markdown img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  margin: 0.5rem 0;
+  border-radius: var(--radius-small);
+  border: 1px solid var(--border);
+  background: #fff;
+}
 .markdown > :first-child { margin-top: 0; }
 .markdown > :last-child { margin-bottom: 0; }
 .markdown p, .markdown ul, .markdown ol, .markdown blockquote, .markdown pre, .markdown table { margin: 0 0 0.8rem; }

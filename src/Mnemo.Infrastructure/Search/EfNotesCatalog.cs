@@ -53,4 +53,10 @@ public sealed class EfNotesCatalog(MnemoDbContext context) : INotesCatalog
             .ToListAsync(cancellationToken);
         return new NoteDetails(note.Id, note.SubjectId, note.SubjectName, note.Title, chunks);
     }
+
+    public Task<string?> GetNotePathAsync(int noteId, CancellationToken cancellationToken = default) =>
+        context.Notes
+            .Where(note => note.Id == noteId)
+            .Select(note => note.RelativePath)
+            .SingleOrDefaultAsync(cancellationToken);
 }

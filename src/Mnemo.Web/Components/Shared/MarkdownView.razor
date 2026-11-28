@@ -15,6 +15,9 @@
 
     [Parameter] public string? Class { get; set; }
 
+    /// <summary>Optional: base URL for relative image links (a note's own folder).</summary>
+    [Parameter] public string? ImageBaseUrl { get; set; }
+
     protected override void OnParametersSet()
     {
         if (Markdown == _renderedMarkdown)
@@ -22,7 +25,7 @@
             return;
         }
 
-        var html = Renderer.Render(Markdown);
+        var html = Renderer.Render(Markdown, ImageBaseUrl);
         _html = CitationLinks is null ? html : CitationLinker.Link(html, CitationLinks);
         _renderedMarkdown = Markdown;
     }

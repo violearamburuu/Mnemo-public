@@ -49,6 +49,7 @@ app.UseAntiforgery();
 
 app.MapStaticAssets();
 app.MapHealthChecks("/health");
+app.MapNoteFiles();
 app.MapRazorComponents<App>()
     .AddInteractiveServerRenderMode();
 

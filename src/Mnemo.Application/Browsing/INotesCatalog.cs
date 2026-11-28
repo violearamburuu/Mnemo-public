@@ -13,6 +13,9 @@ public interface INotesCatalog
 
     /// <returns>Null when the note doesn't exist.</returns>
     Task<NoteDetails?> GetNoteAsync(int noteId, CancellationToken cancellationToken = default);
+
+    /// <returns>The note's path inside the notes folder (e.g. "Redes/Capas/Capas.md"); null when it doesn't exist.</returns>
+    Task<string?> GetNotePathAsync(int noteId, CancellationToken cancellationToken = default);
 }
 
 public sealed record SubjectSummary(int Id, string Name, int NoteCount);
