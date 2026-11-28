@@ -1,15 +1,12 @@
 @using Mnemo.Web.Rendering
 @inject MarkdownRenderer Renderer
-@inject IJSRuntime JS
 
-@* Renders Markdown (notes or answers) and asks KaTeX to draw the math once it's on the page. *@
-<div class="markdown @Class" @ref="_element">@_html</div>
+@* Renders Markdown (notes or answers). Math is drawn by KaTeX in the browser (wwwroot/js/mnemo.js). *@
+<div class="markdown @Class">@_html</div>
 
 @code {
-    private ElementReference _element;
     private MarkupString _html;
     private string? _renderedMarkdown;
-    private bool _mathPending;
 
     [Parameter, EditorRequired] public string Markdown { get; set; } = string.Empty;
 
@@ -28,17 +25,5 @@
         var html = Renderer.Render(Markdown);
         _html = CitationLinks is null ? html : CitationLinker.Link(html, CitationLinks);
         _renderedMarkdown = Markdown;
-        _mathPending = true;
-    }
-
-    protected override async Task OnAfterRenderAsync(bool firstRender)
-    {
-        if (!_mathPending || !RendererInfo.IsInteractive)
-        {
-            return;
-        }
-
-        _mathPending = false;
-        await JS.InvokeVoidAsync("mnemo.renderMath", _element);
     }
 }
