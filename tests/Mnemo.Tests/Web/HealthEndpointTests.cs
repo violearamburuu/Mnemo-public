@@ -1,13 +1,13 @@
 using System.Net;
-using Microsoft.AspNetCore.Mvc.Testing;
+using Mnemo.Infrastructure;
 
 namespace Mnemo.Tests.Web;
 
-public class HealthEndpointTests : IClassFixture<WebApplicationFactory<Program>>
+public class HealthEndpointTests : IClassFixture<MnemoWebApplicationFactory>
 {
-    private readonly WebApplicationFactory<Program> _factory;
+    private readonly MnemoWebApplicationFactory _factory;
 
-    public HealthEndpointTests(WebApplicationFactory<Program> factory)
+    public HealthEndpointTests(MnemoWebApplicationFactory factory)
     {
         _factory = factory;
     }
@@ -32,5 +32,13 @@ public class HealthEndpointTests : IClassFixture<WebApplicationFactory<Program>>
 
         Assert.Contains("lang=\"es-UY\"", html);
         Assert.Contains("Mnemo", html);
+    }
+
+    [Fact]
+    public void Startup_CreatesTheDatabaseInTheConfiguredDataDirectory()
+    {
+        _ = _factory.CreateClient();
+
+        Assert.True(File.Exists(Path.Combine(_factory.DataDirectory, DependencyInjection.DatabaseFileName)));
     }
 }

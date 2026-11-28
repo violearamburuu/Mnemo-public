@@ -16,6 +16,18 @@ dotnet test                                                # all tests, no netwo
 
 Health check: `GET /health` returns `Healthy`.
 
+The SQLite database (`mnemo.db`) is created and migrated at startup in `Mnemo:DataDirectory`
+(default `src/Mnemo.Web/data/` locally, `/app/data` in Docker).
+
+### Database migrations
+
+```powershell
+dotnet tool restore     # installs dotnet-ef from dotnet-tools.json
+dotnet ef migrations add <Name> -p src/Mnemo.Infrastructure -s src/Mnemo.Infrastructure -o Persistence/Migrations
+```
+
+The full-text index (`ChunksFts`, SQLite FTS5) is created with raw SQL in the `AddChunkFullTextSearch` migration.
+
 ## Project layout
 
 | Project | What it holds |

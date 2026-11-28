@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.DataProtection;
+using Mnemo.Infrastructure;
 using Mnemo.Web.Components;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -14,8 +15,11 @@ var dataDirectory = builder.Configuration["Mnemo:DataDirectory"]
 builder.Services.AddDataProtection()
     .SetApplicationName("Mnemo")
     .PersistKeysToFileSystem(new DirectoryInfo(Path.Combine(dataDirectory, "keys")));
+builder.Services.AddInfrastructure(dataDirectory);
 
 var app = builder.Build();
+
+app.Services.ApplyDatabaseMigrations();
 
 if (!app.Environment.IsDevelopment())
 {
