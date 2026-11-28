@@ -1,4 +1,5 @@
 using Microsoft.Extensions.DependencyInjection;
+using Mnemo.Application.Asking;
 using Mnemo.Application.Importing;
 using Mnemo.Application.Llm;
 
@@ -10,6 +11,7 @@ public static class DependencyInjection
     {
         services.AddSingleton<MarkdownChunker>();
         services.AddScoped<StructuredLlmCaller>();
+        services.AddScoped<AskService>();
         return services;
     }
 }
