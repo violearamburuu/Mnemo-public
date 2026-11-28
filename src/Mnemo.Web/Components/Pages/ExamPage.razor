@@ -1,0 +1,284 @@
+@page "/examen"
+@using Mnemo.Application.Exams
+@using Mnemo.Domain.Exams
+@implements IDisposable
+@inject ServiceRunner Runner
+
+<PageTitle>Examen · Mnemo</PageTitle>
+
+<section class="page-intro">
+    <h1>Examen de práctica</h1>
+    <p class="muted">Preguntas armadas con tus apuntes. Respondé y Mnemo te corrige citando de dónde sale cada respuesta.</p>
+</section>
+
+@if (_subjects is null)
+{
+    <p class="muted"><span class="spinner"></span> Cargando materias…</p>
+}
+else if (_subjects.Count == 0)
+{
+    <div class="status info">Todavía no hay apuntes importados. Andá a <a href="apuntes">Apuntes</a> para importarlos.</div>
+}
+else if (_exam is null)
+{
+    <form class="card" @onsubmit="GenerateAsync" @onsubmit:preventDefault>
+        <SubjectPicker Subjects="_subjects" @bind-SelectedId="_subjectId" @bind-SelectedId:after="LoadNotesAsync" Disabled="_busy" />
+        <div class="form-row">
+            <label class="field">
+                <span class="field-label">Tema (opcional)</span>
+                <select class="input" @bind="_noteId" disabled="@_busy">
+                    <option value="">Toda la materia</option>
+                    @foreach (var note in _notes)
+                    {
+                        <option value="@note.Id">@note.Title</option>
+                    }
+                </select>
+            </label>
+            <label class="field">
+                <span class="field-label">Cantidad de preguntas</span>
+                <input class="input" type="number" min="@ExamRequest.MinQuestionCount" max="@ExamRequest.MaxQuestionCount"
+                       @bind="_questionCount" disabled="@_busy" />
+            </label>
+        </div>
+        <div class="actions">
+            <button class="button" type="submit" disabled="@(_busy || _subjectId is null)">
+                @if (_busy)
+                {
+                    <span class="spinner"></span><span>Armando el examen…</span>
+                }
+                else
+                {
+                    <span>Generar examen</span>
+                }
+            </button>
+        </div>
+    </form>
+}
+else
+{
+    @if (_result is not null)
+    {
+        <div class="card score-card">
+            <span class="muted">Tu puntaje</span>
+            <span class="score">@_result.TotalScore<small>/100</small></span>
+            <span class="muted small">@CorrectCount de @_result.Results.Count correctas</span>
+        </div>
+    }
+
+    <ol class="question-list">
+        @foreach (var question in _exam.Questions)
+        {
+            var result = _result?.Results.First(r => r.Question.Number == question.Number);
+            <li class="card question">
+                <div class="question-header">
+                    <span class="question-number">Pregunta @question.Number</span>
+                    @if (result is not null)
+                    {
+                        <span class="badge @VerdictClass(result.Verdict)">@VerdictLabel(result.Verdict) · @result.Score</span>
+                    }
+                    else
+                    {
+                        <span class="badge">@(question.Type == QuestionType.MultipleChoice ? "Opción múltiple" : "Desarrollo")</span>
+                    }
+                </div>
+                <MarkdownView Markdown="@question.Text" Class="question-text" />
+
+                @if (question.Type == QuestionType.MultipleChoice)
+                {
+                    <div class="options" role="radiogroup">
+                        @for (var index = 0; index < question.Options.Count; index++)
+                        {
+                            var optionIndex = index;
+                            <label class="option @OptionClass(question, optionIndex, result)">
+                                <input type="radio" name="question-@question.Number" checked="@(SelectedOption(question) == optionIndex)"
+                                       disabled="@(_busy || _result is not null)" @onchange="() => _selected[question.Number] = optionIndex" />
+                                <MarkdownView Markdown="@question.Options[optionIndex]" Class="option-text" />
+                            </label>
+                        }
+                    </div>
+                }
+                else
+                {
+                    <textarea class="input" rows="4" maxlength="@ExamGrader.MaxAnswerLength" placeholder="Escribí tu respuesta…"
+                              value="@AnswerText(question)" @oninput="e => _answers[question.Number] = e.Value?.ToString() ?? string.Empty"
+                              disabled="@(_busy || _result is not null)"></textarea>
+                }
+
+                @if (result is not null)
+                {
+                    <div class="feedback">
+                        <MarkdownView Markdown="@result.Feedback" />
+                        @if (!string.IsNullOrWhiteSpace(result.Missing))
+                        {
+                            <div class="missing"><strong>Faltó:</strong> <MarkdownView Markdown="@result.Missing" /></div>
+                        }
+                        <a class="small" href="apuntes/nota/@question.Source.NoteId#chunk-@question.Source.ChunkId">
+                            Ver en tus apuntes: @question.Source.NoteTitle@(question.Source.HeadingPath.IsEmpty ? "" : $" › {question.Source.HeadingPath}")
+                        </a>
+                    </div>
+                }
+            </li>
+        }
+    </ol>
+
+    @if (_error is not null)
+    {
+        <div class="status error" role="alert">@_error</div>
+    }
+
+    <div class="actions">
+        @if (_result is null)
+        {
+            <button class="button" @onclick="GradeAsync" disabled="@_busy">
+                @if (_busy)
+                {
+                    <span class="spinner"></span><span>Corrigiendo…</span>
+                }
+                else
+                {
+                    <span>Corregir</span>
+                }
+            </button>
+        }
+        <button class="button secondary" @onclick="Reset" disabled="@_busy">Nuevo examen</button>
+    </div>
+}
+
+@if (_exam is null && _error is not null)
+{
+    <div class="status error" role="alert">@_error</div>
+}
+
+@code {
+    private readonly CancellationTokenSource _cancellation = new();
+    private readonly Dictionary<int, string> _answers = [];
+    private readonly Dictionary<int, int> _selected = [];
+    private IReadOnlyList<SubjectSummary>? _subjects;
+    private IReadOnlyList<NoteSummary> _notes = [];
+    private int? _subjectId;
+    private int? _noteId;
+    private int _questionCount = ExamRequest.DefaultQuestionCount;
+    private bool _busy;
+    private Exam? _exam;
+    private ExamResult? _result;
+    private string? _error;
+
+    private int CorrectCount => _result?.Results.Count(r => r.Verdict == AnswerVerdict.Correct) ?? 0;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _subjects = await Runner.RunAsync<INotesCatalog, IReadOnlyList<SubjectSummary>>(
+            catalog => catalog.GetSubjectsAsync(_cancellation.Token));
+    }
+
+    private async Task LoadNotesAsync()
+    {
+        _noteId = null;
+        _notes = [];
+        if (_subjectId is not { } subjectId)
+        {
+            return;
+        }
+
+        var subject = await Runner.RunAsync<INotesCatalog, SubjectDetails?>(
+            catalog => catalog.GetSubjectAsync(subjectId, _cancellation.Token));
+        _notes = subject?.Notes ?? [];
+    }
+
+    private async Task GenerateAsync()
+    {
+        if (_busy || _subjectId is not { } subjectId)
+        {
+            return;
+        }
+
+        _busy = true;
+        _error = null;
+        var count = Math.Clamp(_questionCount, ExamRequest.MinQuestionCount, ExamRequest.MaxQuestionCount);
+        try
+        {
+            _exam = await Runner.RunAsync<ExamGenerator, Exam>(
+                generator => generator.GenerateAsync(new ExamRequest(subjectId, _noteId, count), _cancellation.Token));
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            _error = ErrorMessages.For(exception);
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private async Task GradeAsync()
+    {
+        if (_busy || _exam is null)
+        {
+            return;
+        }
+
+        _busy = true;
+        _error = null;
+        var answers = _exam.Questions
+            .Select(q => new ExamAnswer(q.Number, _answers.GetValueOrDefault(q.Number), _selected.TryGetValue(q.Number, out var option) ? option : null))
+            .ToList();
+        try
+        {
+            _result = await Runner.RunAsync<ExamGrader, ExamResult>(
+                grader => grader.GradeAsync(_exam, answers, _cancellation.Token));
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            // The answers stay on the page, so the student can just press "Corregir" again.
+            _error = ErrorMessages.For(exception);
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private void Reset()
+    {
+        _exam = null;
+        _result = null;
+        _error = null;
+        _answers.Clear();
+        _selected.Clear();
+    }
+
+    private int? SelectedOption(ExamQuestion question) =>
+        _selected.TryGetValue(question.Number, out var option) ? option : null;
+
+    private string AnswerText(ExamQuestion question) => _answers.GetValueOrDefault(question.Number) ?? string.Empty;
+
+    private string OptionClass(ExamQuestion question, int optionIndex, QuestionResult? result)
+    {
+        if (result is null)
+        {
+            return SelectedOption(question) == optionIndex ? "selected" : string.Empty;
+        }
+
+        if (optionIndex == question.CorrectOptionIndex)
+        {
+            return "right";
+        }
+
+        return SelectedOption(question) == optionIndex ? "wrong" : string.Empty;
+    }
+
+    private static string VerdictClass(AnswerVerdict verdict) => verdict.ToString().ToLowerInvariant();
+
+    private static string VerdictLabel(AnswerVerdict verdict) => verdict switch
+    {
+        AnswerVerdict.Correct => "Correcta",
+        AnswerVerdict.Partial => "Parcial",
+        _ => "Incorrecta",
+    };
+
+    public void Dispose()
+    {
+        _cancellation.Cancel();
+        _cancellation.Dispose();
+    }
+}

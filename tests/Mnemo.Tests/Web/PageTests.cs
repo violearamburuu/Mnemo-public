@@ -26,6 +26,17 @@ public sealed class PageTests : IClassFixture<PageTests.Fixture>
         Assert.Contains("Tu pregunta", html);
     }
 
+    [Fact]
+    public async Task ExamPage_ShowsTheExamSetup()
+    {
+        var html = await _fixture.Client.GetStringAsync("/examen");
+
+        Assert.Contains("Examen de práctica", html);
+        Assert.Contains("Machine Learning (2)", html);
+        Assert.Contains("Cantidad de preguntas", html);
+        Assert.Contains("Generar examen", html);
+    }
+
     public sealed class Fixture : IAsyncLifetime
     {
         private readonly MnemoWebApplicationFactory _factory = new();
