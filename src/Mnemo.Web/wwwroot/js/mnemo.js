@@ -15,6 +15,19 @@ window.mnemo = {
     });
   },
 
+  // Scrolls to the element named in the URL fragment (a cited chunk) and highlights it.
+  scrollToHash() {
+    const id = decodeURIComponent(location.hash.slice(1));
+    const target = id && document.getElementById(id);
+    if (!target) {
+      return;
+    }
+
+    document.querySelectorAll(".highlight").forEach((element) => element.classList.remove("highlight"));
+    target.classList.add("highlight");
+    target.scrollIntoView({ behavior: "smooth", block: "start" });
+  },
+
   // Remembers the last subject so every page starts on it.
   getLastSubject() {
     return localStorage.getItem("mnemo.subject");

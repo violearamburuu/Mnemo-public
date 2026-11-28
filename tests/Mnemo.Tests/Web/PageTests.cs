@@ -1,3 +1,5 @@
+using Microsoft.Extensions.DependencyInjection;
+using Mnemo.Application.Browsing;
 using Mnemo.Tests.Importing;
 
 namespace Mnemo.Tests.Web;
@@ -37,6 +39,56 @@ public sealed class PageTests : IClassFixture<PageTests.Fixture>
         Assert.Contains("Generar examen", html);
     }
 
+    [Fact]
+    public async Task NotesPage_ListsSubjectsAndTheImportButton()
+    {
+        var html = await _fixture.Client.GetStringAsync("/apuntes");
+
+        Assert.Contains("Tus apuntes", html);
+        Assert.Contains("Importar ahora", html);
+        Assert.Contains("Machine Learning", html);
+        Assert.Contains("2 notas", html);
+        Assert.Contains("1 nota<", html);
+    }
+
+    [Fact]
+    public async Task SubjectPage_ListsItsNotes()
+    {
+        var subject = (await _fixture.CatalogAsync(c => c.GetSubjectsAsync())).Single(s => s.Name == "Machine Learning");
+
+        var html = await _fixture.Client.GetStringAsync($"/apuntes/{subject.Id}");
+
+        Assert.Contains("Ensembles", html);
+        Assert.Contains("Sesgo y Varianza", html);
+        Assert.Contains("2 secciones", html);
+        Assert.DoesNotContain("Ruteo", html);
+    }
+
+    [Fact]
+    public async Task NotePage_ShowsEachChunkWithAnAnchorAndMath()
+    {
+        var subject = (await _fixture.CatalogAsync(c => c.GetSubjectsAsync())).Single(s => s.Name == "Machine Learning");
+        var details = await _fixture.CatalogAsync(c => c.GetSubjectAsync(subject.Id));
+        var noteSummary = details!.Notes.Single(n => n.Title == "Sesgo y Varianza");
+        var note = await _fixture.CatalogAsync(c => c.GetNoteAsync(noteSummary.Id));
+
+        var html = await _fixture.Client.GetStringAsync($"/apuntes/nota/{note!.Id}");
+
+        Assert.Contains($"id=\"chunk-{note.Chunks[0].Id}\"", html);
+        Assert.Contains(@"<span class=""math"">\(b\)</span>", html);
+        Assert.Contains("Varianza", html);
+    }
+
+    [Theory]
+    [InlineData("/apuntes/999", "No existe esa materia.")]
+    [InlineData("/apuntes/nota/999", "No existe esa nota.")]
+    public async Task UnknownIds_ShowAFriendlyMessage(string path, string message)
+    {
+        var html = await _fixture.Client.GetStringAsync(path);
+
+        Assert.Contains(message, html);
+    }
+
     public sealed class Fixture : IAsyncLifetime
     {
         private readonly MnemoWebApplicationFactory _factory = new();
@@ -51,6 +103,12 @@ public sealed class PageTests : IClassFixture<PageTests.Fixture>
             _notes.Write("Redes/Ruteo.md", "# Ruteo\n## OSPF\nEstado de enlace.");
             Client = _factory.CreateClient();
             await _factory.ImportNotesAsync(_notes.Root);
+        }
+
+        public async Task<T> CatalogAsync<T>(Func<INotesCatalog, Task<T>> query)
+        {
+            await using var scope = _factory.Services.CreateAsyncScope();
+            return await query(scope.ServiceProvider.GetRequiredService<INotesCatalog>());
         }
 
         public async Task DisposeAsync()
