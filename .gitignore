@@ -25,3 +25,4 @@ TestResults/
 # OS
 Thumbs.db
 .DS_Store
+/src/Mnemo.Web/data/
