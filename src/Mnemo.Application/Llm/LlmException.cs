@@ -5,6 +5,8 @@ public enum LlmErrorKind
     /// <summary>No provider has an API key.</summary>
     NotConfigured,
 
+    Misconfigured,
+
     /// <summary>401: the key is wrong.</summary>
     Unauthorized,
 

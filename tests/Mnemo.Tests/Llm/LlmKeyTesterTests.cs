@@ -36,6 +36,17 @@ public class LlmKeyTesterTests
         Assert.Equal(LlmErrorKind.Unauthorized, problem);
     }
 
+    [Fact]
+    public async Task FindProblem_BrokenPreset_IsMisconfiguredWithoutCallingTheNetwork()
+    {
+        var handler = new Handler(HttpStatusCode.OK, "{}");
+
+        var problem = await new LlmKeyTester(new Factory(handler)).FindProblemAsync(Gemini with { BaseUrl = "" });
+
+        Assert.Equal(LlmErrorKind.Misconfigured, problem);
+        Assert.Null(handler.RequestUri);
+    }
+
     private sealed class Factory(HttpMessageHandler handler) : IHttpClientFactory
     {
         public HttpClient CreateClient(string name) => new(handler, disposeHandler: false);
