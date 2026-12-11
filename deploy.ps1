@@ -5,10 +5,24 @@ param([switch]$SkipTests)
 
 $ErrorActionPreference = 'Stop'
 
-# Configure these for your server (see README, "Configure before deploying").
-$Server     = 'user@your-server'
-$RemoteDir  = '~/apps/mnemo'
-$AppUrl     = 'https://your-server.your-tailnet.ts.net:8443'
+# Server settings come from deploy.local.ps1 (not committed, copy deploy.local.example.ps1)
+# or from environment variables, so no server name or address lives in the repo.
+$Server    = $env:MNEMO_DEPLOY_SERVER
+$RemoteDir = $env:MNEMO_DEPLOY_DIR
+$AppUrls   = @($env:MNEMO_APP_URLS -split ';' | Where-Object { $_ })
+$localConfig = Join-Path $PSScriptRoot 'deploy.local.ps1'
+if (Test-Path $localConfig) { . $localConfig }
+
+$missing = @()
+if (-not $Server)    { $missing += 'Server (MNEMO_DEPLOY_SERVER), e.g. user@my-server' }
+if (-not $RemoteDir) { $missing += 'RemoteDir (MNEMO_DEPLOY_DIR), e.g. apps/mnemo' }
+if (-not $AppUrls)   { $missing += 'AppUrls (MNEMO_APP_URLS, separated by ;), e.g. http://my-server:8090' }
+if ($missing) {
+    Write-Host 'Deploy settings are missing:' -ForegroundColor Red
+    $missing | ForEach-Object { Write-Host "  - $_" -ForegroundColor Red }
+    Write-Host 'Copy deploy.local.example.ps1 to deploy.local.ps1 and fill it in, or set the environment variables.' -ForegroundColor Red
+    exit 1
+}
 
 $Image      = 'mnemo'
 $HealthUrl  = 'http://localhost:8090/health'
@@ -56,4 +70,4 @@ Invoke-Step 'Wait for /health' {
 # Without this script the pages render but nothing on them is interactive (it once went missing from the image).
 Invoke-Step 'Check Blazor script' { Invoke-Remote "curl -sf -m 5 -o /dev/null http://localhost:8090/_framework/blazor.web.js || { echo blazor.web.js is not served; exit 1; }" }
 
-Write-Host "Deployed $Image`:$version -> $AppUrl" -ForegroundColor Green
+Write-Host "Deployed $Image`:$version -> $($AppUrls -join ' | ')" -ForegroundColor Green

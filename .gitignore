@@ -22,9 +22,11 @@ TestResults/
 *.db-shm
 *.db-wal
 
-# Local AI assistant notes (not part of the project)
+# Local AI assistant notes and private server settings (never commit)
 CLAUDE.md
 PROGRESS.md
+deploy.local.ps1
+.private-strings
 
 # OS
 Thumbs.db

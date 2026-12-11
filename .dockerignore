@@ -11,4 +11,7 @@ data/
 .env
 *.md
 deploy.ps1
+deploy.local*.ps1
+.private-strings
+.github/
 compose.yaml
