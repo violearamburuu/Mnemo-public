@@ -118,7 +118,7 @@ Keys can also be entered in the app, on the **Configuración** page (⚙ in the 
 Groq key, each with a "Probar" button that sends a one-word request. They are saved in `llm-keys.json` in the data
 folder and used at once, without a restart, after the providers set in the configuration. Base URLs and model
 names for these two come from `Llm:Presets` in `appsettings.json`. The page has no login, so editing is **off**
-unless `Mnemo:KeysEditableInApp` is `true` (it is in `appsettings.Development.json`): turn it on only where Mnemo is
+unless `Mnemo:KeysEditableInApp` is `true` (it is in `appsettings.Development.json` and in the desktop build): turn it on only where Mnemo is
 reachable from that computer alone. On a server, set the keys in the configuration instead. The file is created
 readable by its owner only (0600) on Linux.
 
@@ -128,11 +128,48 @@ On the server, `compose.yaml` sets a single provider: the LiteLLM gateway (`LITE
 Groq `openai/gpt-oss-120b` as fallback inside LiteLLM. Mnemo's LiteLLM key must allow both aliases **and the
 fallback target**, otherwise LiteLLM skips the fallback.
 
+**Why the server goes through LiteLLM and the desktop build doesn't.** The code is the same; only the configuration
+differs. On my server LiteLLM already runs for another app, so routing Mnemo through it costs nothing and gives:
+
+- one place for the Gemini and Groq keys, instead of a copy in each app's `.env`;
+- a key per app with its own rate limit (Mnemo: 10 requests/min), so one app can't use up the free quota the
+  other app shares;
+- usage per app, and changing models in the LiteLLM config without redeploying Mnemo.
+
+The desktop build runs on someone else's computer, with no gateway, so it calls Gemini and Groq directly with the
+keys entered on the Configuración page, and `FallbackLlmClient` does the fallback that LiteLLM does on the server.
+
 ### Backups
 
 A backup script on the server (`~/apps/backup/make-backup.sh` in my setup) copies the database with `sqlite3 .backup` into
 `extra/mnemo.db` (the live files are skipped because the db runs in WAL mode). To restore: stop the container,
 copy that file to `~/apps/mnemo/data/mnemo.db`, start it again.
+
+## Desktop version (Windows)
+
+Mnemo can also run as a local app on one Windows computer, for someone who doesn't run a server: a zip with
+`Mnemo.exe`, no .NET or Docker needed.
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\publish-desktop.ps1             # tests, then artifacts\Mnemo-<git-sha>-win-x64.zip
+powershell -ExecutionPolicy Bypass -File .\publish-desktop.ps1 -SkipTests -Version 1.0.0
+```
+
+The script publishes a self-contained single-file build (about 50 MB zipped), removes the development settings,
+adds `desktop/appsettings.Desktop.json` and `desktop/LEEME.txt` (instructions in Spanish for the user) and renames the
+exe to `Mnemo.exe`. Pushing a tag like `v1.0.0` runs the same script in GitHub Actions and attaches the zip to a
+GitHub release (`.github/workflows/desktop-release.yml`).
+
+When `appsettings.Desktop.json` is next to the exe, Mnemo runs in desktop mode:
+
+- listens on `http://localhost:5299` only and accepts only loopback host names (`localhost`, `127.0.0.1`, `[::1]`);
+  both are set in code, because Mnemo has no login;
+- keeps the database, settings and notes in `%LOCALAPPDATA%\Mnemo`, so replacing the program folder keeps them;
+- opens the browser when it starts; starting it again while it runs only opens the browser;
+- lets the user enter and test the AI keys on the Configuración page.
+
+The console window must stay open: closing it stops Mnemo. Windows SmartScreen warns the first time because the exe
+isn't signed ("Más información" → "Ejecutar de todas formas").
 
 ## Import notes
 
