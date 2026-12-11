@@ -40,9 +40,17 @@ builder.Services.AddScoped<Toasts>();
 var app = builder.Build();
 
 app.Services.ApplyDatabaseMigrations();
-foreach (var skipped in app.Services.GetRequiredService<LlmProviderSetup>().SkippedProviders)
+var llmSetup = app.Services.GetRequiredService<LlmProviderSetup>();
+foreach (var skipped in llmSetup.SkippedProviders)
 {
     app.Logger.LogWarning("LLM provider skipped: {Problem}", skipped);
+}
+
+if (llmSetup.Providers.Count == 0)
+{
+    app.Logger.LogWarning(
+        "No LLM provider configured: AI features are off. Set Llm:Providers:0:BaseUrl, ApiKey, AnswerModel and " +
+        "ExamModel (environment variables Llm__Providers__0__...); see README, \"LLM access\".");
 }
 
 if (!app.Environment.IsDevelopment())
