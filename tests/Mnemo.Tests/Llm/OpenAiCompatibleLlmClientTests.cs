@@ -1,4 +1,5 @@
 using System.Net;
+using System.Net.Http.Headers;
 using System.Text;
 using System.Text.Json;
 using Mnemo.Application.Llm;
@@ -6,18 +7,27 @@ using Mnemo.Infrastructure.Llm;
 
 namespace Mnemo.Tests.Llm;
 
-public class LiteLlmClientTests
+public class OpenAiCompatibleLlmClientTests
 {
     private const string ApiKey = "sk-test-key";
-    private static readonly LlmOptions Options = new() { BaseUrl = "http://litellm:4000", ApiKey = ApiKey };
+    private const string BaseAddress = "http://litellm:4000/v1/";
+
+    private static readonly LlmProviderOptions Options = new()
+    {
+        Name = "LiteLLM",
+        BaseUrl = "http://litellm:4000/v1",
+        ApiKey = ApiKey,
+        AnswerModel = "mnemo-answer",
+        ExamModel = "mnemo-exam",
+    };
 
     [Fact]
-    public async Task Complete_SendsAnOpenAiChatRequestToTheAlias()
+    public async Task Complete_SendsAnOpenAiChatRequestWithTheTaskModel()
     {
         var handler = new StubHandler(HttpStatusCode.OK, ChatReply("Respuesta"));
         var client = CreateClient(handler);
 
-        var reply = await client.CompleteAsync(new LlmRequest("mnemo-answer", "Sos un tutor.", "¿Qué es el sesgo?", ExpectJson: true));
+        var reply = await client.CompleteAsync(new LlmRequest(LlmTask.Answer, "Sos un tutor.", "¿Qué es el sesgo?", ExpectJson: true));
 
         Assert.Equal("Respuesta", reply);
         Assert.Equal(HttpMethod.Post, handler.Request!.Method);
@@ -38,7 +48,7 @@ public class LiteLlmClientTests
     {
         var handler = new StubHandler(HttpStatusCode.OK, ChatReply("texto"));
 
-        await CreateClient(handler).CompleteAsync(new LlmRequest("mnemo-answer", "s", "u"));
+        await CreateClient(handler).CompleteAsync(new LlmRequest(LlmTask.Answer, "s", "u"));
 
         using var body = JsonDocument.Parse(handler.Body!);
         Assert.False(body.RootElement.TryGetProperty("response_format", out _));
@@ -48,7 +58,7 @@ public class LiteLlmClientTests
     public async Task Complete_WithCorrection_AddsThePreviousReplyAndTheProblem()
     {
         var handler = new StubHandler(HttpStatusCode.OK, ChatReply("{}"));
-        var request = new LlmRequest("mnemo-exam", "s", "u", ExpectJson: true,
+        var request = new LlmRequest(LlmTask.Exam, "s", "u", ExpectJson: true,
             PreviousAttempt: new LlmCorrection("{roto", "The reply is not valid JSON."));
 
         await CreateClient(handler).CompleteAsync(request);
@@ -72,10 +82,22 @@ public class LiteLlmClientTests
     {
         var client = CreateClient(new StubHandler(status, """{"error": {"message": "nope"}}"""));
 
-        var exception = await Assert.ThrowsAsync<LlmException>(() => client.CompleteAsync(new LlmRequest("m", "s", "u")));
+        var exception = await Assert.ThrowsAsync<LlmException>(() => client.CompleteAsync(new LlmRequest(LlmTask.Answer, "s", "u")));
 
         Assert.Equal(expected, exception.Kind);
         Assert.Contains(((int)status).ToString(), exception.Message);
+        Assert.Contains("LiteLLM", exception.Message);
+    }
+
+    [Fact]
+    public async Task Complete_RateLimited_KeepsTheRetryAfterHeader()
+    {
+        var handler = new StubHandler(HttpStatusCode.TooManyRequests, "{}") { RetryAfterSeconds = 7 };
+
+        var exception = await Assert.ThrowsAsync<LlmException>(
+            () => CreateClient(handler).CompleteAsync(new LlmRequest(LlmTask.Exam, "s", "u")));
+
+        Assert.Equal(TimeSpan.FromSeconds(7), exception.RetryAfter);
     }
 
     [Theory]
@@ -86,7 +108,7 @@ public class LiteLlmClientTests
     {
         var client = CreateClient(new StubHandler(HttpStatusCode.OK, body));
 
-        var exception = await Assert.ThrowsAsync<LlmException>(() => client.CompleteAsync(new LlmRequest("m", "s", "u")));
+        var exception = await Assert.ThrowsAsync<LlmException>(() => client.CompleteAsync(new LlmRequest(LlmTask.Answer, "s", "u")));
 
         Assert.Equal(LlmErrorKind.InvalidResponse, exception.Kind);
     }
@@ -95,10 +117,10 @@ public class LiteLlmClientTests
     public async Task Complete_WithoutApiKey_FailsWithoutCallingTheNetwork()
     {
         var handler = new StubHandler(HttpStatusCode.OK, ChatReply("x"));
-        var client = new LiteLlmClient(new HttpClient(handler) { BaseAddress = new Uri("http://litellm:4000/") },
+        var client = new OpenAiCompatibleLlmClient(new HttpClient(handler) { BaseAddress = new Uri(BaseAddress) },
             Options with { ApiKey = "" });
 
-        var exception = await Assert.ThrowsAsync<LlmException>(() => client.CompleteAsync(new LlmRequest("m", "s", "u")));
+        var exception = await Assert.ThrowsAsync<LlmException>(() => client.CompleteAsync(new LlmRequest(LlmTask.Answer, "s", "u")));
 
         Assert.Equal(LlmErrorKind.NotConfigured, exception.Kind);
         Assert.Null(handler.Request);
@@ -109,7 +131,7 @@ public class LiteLlmClientTests
     {
         var client = CreateClient(new StubHandler(new HttpRequestException("connection refused")));
 
-        var exception = await Assert.ThrowsAsync<LlmException>(() => client.CompleteAsync(new LlmRequest("m", "s", "u")));
+        var exception = await Assert.ThrowsAsync<LlmException>(() => client.CompleteAsync(new LlmRequest(LlmTask.Answer, "s", "u")));
 
         Assert.Equal(LlmErrorKind.Unavailable, exception.Kind);
     }
@@ -120,18 +142,18 @@ public class LiteLlmClientTests
         var handler = new StubHandler(HttpStatusCode.OK, ChatReply("tarde"), delay: TimeSpan.FromSeconds(5));
         var httpClient = new HttpClient(handler)
         {
-            BaseAddress = new Uri("http://litellm:4000/"),
+            BaseAddress = new Uri(BaseAddress),
             Timeout = TimeSpan.FromMilliseconds(100),
         };
 
         var exception = await Assert.ThrowsAsync<LlmException>(
-            () => new LiteLlmClient(httpClient, Options).CompleteAsync(new LlmRequest("m", "s", "u")));
+            () => new OpenAiCompatibleLlmClient(httpClient, Options).CompleteAsync(new LlmRequest(LlmTask.Answer, "s", "u")));
 
         Assert.Equal(LlmErrorKind.Timeout, exception.Kind);
     }
 
-    private static LiteLlmClient CreateClient(StubHandler handler) =>
-        new(new HttpClient(handler) { BaseAddress = new Uri("http://litellm:4000/") }, Options);
+    private static OpenAiCompatibleLlmClient CreateClient(StubHandler handler) =>
+        new(new HttpClient(handler) { BaseAddress = new Uri(BaseAddress) }, Options);
 
     private static string ChatReply(string content) =>
         JsonSerializer.Serialize(new { choices = new[] { new { message = new { role = "assistant", content } } } });
@@ -155,6 +177,8 @@ public class LiteLlmClientTests
             _exception = exception;
         }
 
+        public int? RetryAfterSeconds { get; init; }
+
         public HttpRequestMessage? Request { get; private set; }
         public string? Body { get; private set; }
 
@@ -172,7 +196,13 @@ public class LiteLlmClientTests
                 await Task.Delay(_delay, cancellationToken);
             }
 
-            return new HttpResponseMessage(_status) { Content = new StringContent(_body, Encoding.UTF8, "application/json") };
+            var response = new HttpResponseMessage(_status) { Content = new StringContent(_body, Encoding.UTF8, "application/json") };
+            if (RetryAfterSeconds is { } seconds)
+            {
+                response.Headers.RetryAfter = new RetryConditionHeaderValue(TimeSpan.FromSeconds(seconds));
+            }
+
+            return response;
         }
     }
 }

@@ -12,7 +12,6 @@ namespace Mnemo.Application.Exams;
 public sealed class ExamGrader(
     StructuredLlmCaller llm,
     IExamAttemptStore store,
-    LlmOptions options,
     TimeProvider timeProvider)
 {
     public const int MaxAnswerLength = 4000;
@@ -89,7 +88,7 @@ public sealed class ExamGrader(
         }
 
         var expectedNumbers = answers.Select(pair => pair.Question.Number).Order().ToList();
-        var request = new LlmRequest(options.ExamModel, ExamPromptBuilder.GradingSystemPrompt,
+        var request = new LlmRequest(LlmTask.Exam, ExamPromptBuilder.GradingSystemPrompt,
             ExamPromptBuilder.BuildGradingPrompt(answers));
         var reply = await llm.CompleteJsonAsync<GradingReply>(request, r => Validate(r, expectedNumbers), cancellationToken);
         return reply.Grades!.ToDictionary(grade => grade.Number);

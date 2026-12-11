@@ -12,7 +12,6 @@ namespace Mnemo.Tests.Cards;
 
 public partial class CardGeneratorTests
 {
-    private static readonly LlmOptions Options = new() { ApiKey = "test" };
     private static readonly RetrievedChunk[] Chunks =
         [Chunk(1, topic: "A"), Chunk(2, topic: "B"), Chunk(3, topic: "C"), Chunk(4, topic: "D")];
 
@@ -44,7 +43,7 @@ public partial class CardGeneratorTests
         await CreateGenerator(llm).GenerateAsync(new CardRequest(SubjectId, CardCount: 2));
 
         var request = Assert.Single(llm.Requests);
-        Assert.Equal("mnemo-exam", request.Model);
+        Assert.Equal(LlmTask.Exam, request.Task);
         Assert.True(request.ExpectJson);
         Assert.Equal(2, SlotCount(request));
     }
@@ -130,7 +129,7 @@ public partial class CardGeneratorTests
 
     private static CardGenerator CreateGenerator(FakeLlmClient llm, FakeCardStore? store = null, FakeCatalog? catalog = null) =>
         new(catalog ?? new FakeCatalog(Chunks), store ?? new FakeCardStore(), new ExamChunkSampler(new Random(1)),
-            new StructuredLlmCaller(llm), Options, TimeProvider.System);
+            new StructuredLlmCaller(llm), TimeProvider.System);
 
     private sealed class FakeCatalog(IReadOnlyList<RetrievedChunk> chunks) : IChunkCatalog
     {

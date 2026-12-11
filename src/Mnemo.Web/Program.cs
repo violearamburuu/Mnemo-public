@@ -2,6 +2,7 @@ using System.Globalization;
 using Microsoft.AspNetCore.DataProtection;
 using Mnemo.Application;
 using Mnemo.Infrastructure;
+using Mnemo.Infrastructure.Llm;
 using Mnemo.Web.Components;
 using Mnemo.Web.Importing;
 using Mnemo.Web.Rendering;
@@ -39,6 +40,18 @@ builder.Services.AddScoped<Toasts>();
 var app = builder.Build();
 
 app.Services.ApplyDatabaseMigrations();
+var llmSetup = app.Services.GetRequiredService<LlmProviderSetup>();
+foreach (var skipped in llmSetup.SkippedProviders)
+{
+    app.Logger.LogWarning("LLM provider skipped: {Problem}", skipped);
+}
+
+if (llmSetup.Providers.Count == 0)
+{
+    app.Logger.LogWarning(
+        "No LLM provider configured: AI features are off. Set Llm:Providers:0:BaseUrl, ApiKey, AnswerModel and " +
+        "ExamModel (environment variables Llm__Providers__0__...); see README, \"LLM access\".");
+}
 
 if (!app.Environment.IsDevelopment())
 {

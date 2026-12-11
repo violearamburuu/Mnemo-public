@@ -43,7 +43,7 @@ The full-text index (`ChunksFts`, SQLite FTS5) is created with raw SQL in the `A
 |---|---|
 | `src/Mnemo.Domain` | Entities and domain rules, no dependencies |
 | `src/Mnemo.Application` | Use cases: import, retrieval, ask, exam |
-| `src/Mnemo.Infrastructure` | EF Core (SQLite), file importer, LiteLLM client |
+| `src/Mnemo.Infrastructure` | EF Core (SQLite), file importer, LLM clients (OpenAI-compatible, fallback) |
 | `src/Mnemo.Web` | Blazor Server UI and HTTP endpoints |
 | `tests/Mnemo.Tests` | xUnit tests |
 
@@ -95,13 +95,30 @@ Rollback: `ssh <server> "docker tag mnemo:<git-sha> mnemo:latest && cd ~/apps/mn
 
 ### LLM access
 
-All LLM calls go through the LiteLLM gateway on the server (`http://litellm:4000`, Docker network `ai`), using
-two task aliases defined in `~/apps/litellm/config.yaml`: `mnemo-answer` (questions) and `mnemo-exam` (writing and
-grading exams). Both use Gemini `gemini-3.6-flash` with Groq `openai/gpt-oss-120b` as fallback.
+Mnemo talks to any OpenAI-compatible chat API (`POST {BaseUrl}/chat/completions`). The services ask for a task
+(`Answer` or `Exam`) and each provider maps it to one of its models. Providers come from the `Llm:Providers` list,
+in order of preference; the ones without an API key are skipped, and the ones with a key but a broken setup
+(no valid `BaseUrl`, a missing model) are skipped and logged at startup. When a provider fails for any reason,
+including a wrong key or an unknown model, `FallbackLlmClient` logs it and moves to the next one (a 429 asking to
+wait 20 s or less is first retried once); if all fail, the last error is shown. Without any key the app still runs;
+the Ask, Exam and Cards buttons show a "no AI key" message.
 
-Mnemo has its own LiteLLM key (alias `mnemo`, 10 requests/min) in `~/apps/mnemo/.env` as `LITELLM_API_KEY`.
-The key must allow `mnemo-answer`, `mnemo-exam` **and `groq-large`** (the fallback target), otherwise LiteLLM
-skips the fallback. Without a key the app still runs; the Ask and Exam buttons show a "no AI key" message.
+| Setting | Example |
+|---|---|
+| `Llm:Providers:0:Name` | `Gemini` (used in error messages and logs) |
+| `Llm:Providers:0:BaseUrl` | `https://generativelanguage.googleapis.com/v1beta/openai` |
+| `Llm:Providers:0:ApiKey` | key from Google AI Studio |
+| `Llm:Providers:0:AnswerModel`, `ExamModel` | `gemini-3.6-flash` |
+| `Llm:Providers:0:TimeoutSeconds` | `150` (default) |
+| `Llm:Providers:1:...` | the next provider, e.g. Groq: `https://api.groq.com/openai/v1`, `openai/gpt-oss-120b` |
+
+As environment variables, `:` becomes `__` (`Llm__Providers__0__ApiKey`).
+
+On the server, `compose.yaml` sets a single provider: the LiteLLM gateway (`LITELLM_BASE_URL`, default
+`http://litellm:4000/v1`, Docker network `ai`) with the key `LITELLM_API_KEY` from `.env` and the task aliases
+`mnemo-answer` and `mnemo-exam`, defined in the LiteLLM config. In my setup both use Gemini `gemini-3.6-flash` with
+Groq `openai/gpt-oss-120b` as fallback inside LiteLLM. Mnemo's LiteLLM key must allow both aliases **and the
+fallback target**, otherwise LiteLLM skips the fallback.
 
 ### Backups
 

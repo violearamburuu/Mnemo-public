@@ -4,7 +4,7 @@ namespace Mnemo.Tests.Llm;
 
 public class StructuredLlmCallerTests
 {
-    private static readonly LlmRequest Request = new("mnemo-answer", "system", "user");
+    private static readonly LlmRequest Request = new(LlmTask.Answer, "system", "user");
 
     [Fact]
     public async Task ValidReply_IsParsedOnTheFirstCall()

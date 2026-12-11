@@ -7,10 +7,10 @@ using Mnemo.Application.Llm;
 
 namespace Mnemo.Infrastructure.Llm;
 
-/// <summary>Calls LiteLLM's OpenAI-compatible endpoint POST /v1/chat/completions.</summary>
-public sealed class LiteLlmClient(HttpClient httpClient, LlmOptions options) : ILlmClient
+/// <summary>Calls one provider's OpenAI-compatible endpoint POST {BaseUrl}/chat/completions.</summary>
+public sealed class OpenAiCompatibleLlmClient(HttpClient httpClient, LlmProviderOptions options) : ILlmClient
 {
-    private const string CompletionsPath = "v1/chat/completions";
+    private const string CompletionsPath = "chat/completions";
     private const string CorrectionInstruction =
         "Your previous reply could not be used: {0} Reply again with only the corrected JSON object.";
 
@@ -18,7 +18,7 @@ public sealed class LiteLlmClient(HttpClient httpClient, LlmOptions options) : I
     {
         if (!options.IsConfigured)
         {
-            throw new LlmException(LlmErrorKind.NotConfigured, "LITELLM_API_KEY is not set.");
+            throw new LlmException(LlmErrorKind.NotConfigured, $"{options.Name} has no API key.");
         }
 
         using var message = new HttpRequestMessage(HttpMethod.Post, CompletionsPath)
@@ -44,15 +44,15 @@ public sealed class LiteLlmClient(HttpClient httpClient, LlmOptions options) : I
         }
         catch (TaskCanceledException exception) when (!cancellationToken.IsCancellationRequested)
         {
-            throw new LlmException(LlmErrorKind.Timeout, $"No reply from LiteLLM within {httpClient.Timeout.TotalSeconds:0} s.", exception);
+            throw new LlmException(LlmErrorKind.Timeout, $"No reply from {options.Name} within {httpClient.Timeout.TotalSeconds:0} s.", exception);
         }
         catch (HttpRequestException exception)
         {
-            throw new LlmException(LlmErrorKind.Unavailable, $"Could not reach LiteLLM: {exception.Message}", exception);
+            throw new LlmException(LlmErrorKind.Unavailable, $"Could not reach {options.Name}: {exception.Message}", exception);
         }
     }
 
-    private static ChatRequest ToChatRequest(LlmRequest request)
+    private ChatRequest ToChatRequest(LlmRequest request)
     {
         var messages = new List<ChatMessage>
         {
@@ -66,13 +66,13 @@ public sealed class LiteLlmClient(HttpClient httpClient, LlmOptions options) : I
         }
 
         return new ChatRequest(
-            request.Model,
+            options.ModelFor(request.Task),
             messages,
             request.Temperature,
             request.ExpectJson ? new ResponseFormat("json_object") : null);
     }
 
-    private static async Task<LlmException> ToExceptionAsync(HttpResponseMessage response, CancellationToken cancellationToken)
+    private async Task<LlmException> ToExceptionAsync(HttpResponseMessage response, CancellationToken cancellationToken)
     {
         var body = await response.Content.ReadAsStringAsync(cancellationToken);
         var detail = body.Length > 300 ? body[..300] : body;
@@ -85,10 +85,18 @@ public sealed class LiteLlmClient(HttpClient httpClient, LlmOptions options) : I
             _ when (int)response.StatusCode >= 500 => LlmErrorKind.Unavailable,
             _ => LlmErrorKind.InvalidResponse,
         };
-        return new LlmException(kind, $"LiteLLM returned {(int)response.StatusCode}: {detail}");
+        return new LlmException(kind, $"{options.Name} returned {(int)response.StatusCode}: {detail}", retryAfter: RetryAfter(response));
     }
 
-    private static async Task<string> ReadContentAsync(HttpResponseMessage response, CancellationToken cancellationToken)
+    private static TimeSpan? RetryAfter(HttpResponseMessage response) =>
+        response.Headers.RetryAfter switch
+        {
+            { Delta: { } delta } => delta,
+            { Date: { } date } => date - DateTimeOffset.UtcNow,
+            _ => null,
+        };
+
+    private async Task<string> ReadContentAsync(HttpResponseMessage response, CancellationToken cancellationToken)
     {
         ChatResponse? chat;
         try
@@ -97,7 +105,7 @@ public sealed class LiteLlmClient(HttpClient httpClient, LlmOptions options) : I
         }
         catch (JsonException exception)
         {
-            throw new LlmException(LlmErrorKind.InvalidResponse, "LiteLLM returned a body that is not a chat completion.", exception);
+            throw new LlmException(LlmErrorKind.InvalidResponse, $"{options.Name} returned a body that is not a chat completion.", exception);
         }
 
         var content = chat?.Choices?.FirstOrDefault()?.Message?.Content;
