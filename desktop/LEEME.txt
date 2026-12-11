@@ -1,0 +1,26 @@
+MNEMO - Tu asistente para estudiar con tus apuntes
+==================================================
+
+ABRIRLO
+1. Descomprimí el zip en una carpeta tuya (por ejemplo Documentos\Mnemo). No lo abras desde adentro del zip.
+2. Doble clic en Mnemo.exe.
+3. La primera vez Windows puede decir "Windows protegió tu PC". Es porque el programa no está firmado:
+   tocá "Más información" y después "Ejecutar de todas formas".
+4. Se abre una ventana negra y después Mnemo en tu navegador (http://localhost:5299).
+   No cierres la ventana negra: si la cerrás, Mnemo se apaga. Para apagarlo, cerrala.
+   Si Mnemo ya está abierto y le das doble clic de nuevo, solo se abre el navegador.
+
+LA CLAVE DE IA (una sola vez)
+1. Entrá a https://aistudio.google.com/apikey con tu cuenta de Google y creá una clave (es gratis).
+2. En Mnemo, tocá el engranaje (arriba a la derecha), pegá la clave en "Gemini" y tocá "Guardar y probar".
+3. Opcional: una clave de Groq (https://console.groq.com/keys) sirve de respaldo cuando Gemini llega a su límite.
+Ojo: en el plan gratis, Google puede usar lo que le mandás para mejorar sus modelos.
+
+TUS APUNTES
+Subilos desde la página "Apuntes" (archivos .md, imágenes o el .zip que exporta Notion).
+Tus apuntes y tu progreso se guardan en %LOCALAPPDATA%\Mnemo (pegá eso en la barra del Explorador para verlo).
+Para hacer una copia de seguridad, cerrá Mnemo y copiá esa carpeta.
+
+ACTUALIZAR
+Borrá la carpeta vieja de Mnemo y descomprimí la nueva en el mismo lugar. Tus apuntes no se pierden:
+están en %LOCALAPPDATA%\Mnemo, no en la carpeta del programa.
