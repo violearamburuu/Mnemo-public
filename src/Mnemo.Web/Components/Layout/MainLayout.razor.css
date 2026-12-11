@@ -52,8 +52,13 @@
   color: var(--on-accent);
 }
 
+.header-tools {
+  display: flex;
+  gap: 0.4rem;
+}
+
 /* Light/dark toggle: shows the moon in light mode and the sun in dark mode. */
-.theme-toggle {
+.header-tools ::deep .round-button {
   font: inherit;
   font-size: 1.05rem;
   line-height: 1;
@@ -68,17 +73,19 @@
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
+  text-decoration: none;
 }
 
-/* Desktop: Mnemo · tabs · toggle. Phone (tabs wrap to their own line): Mnemo and the toggle on top, tabs below. */
+/* Desktop: Mnemo · tabs · buttons. Phone (tabs wrap to their own line): Mnemo and the buttons on top, tabs below. */
 .nav { margin-left: auto; }
 
 @media (max-width: 560px) {
   .nav { order: 2; margin-left: 0; }
-  .theme-toggle { order: 1; }
+  .header-tools { order: 1; }
 }
 
-.theme-toggle:hover { color: var(--accent-text); border-color: var(--accent); }
+.header-tools ::deep .round-button:hover { color: var(--accent-text); border-color: var(--accent); }
+.header-tools ::deep .round-button.active { color: var(--accent-text); border-color: var(--accent); }
 
 .theme-icon-light { display: none; }
 :root[data-theme="dark"] .theme-icon-light { display: inline; }

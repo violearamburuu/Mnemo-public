@@ -9,11 +9,14 @@
             <NavLink class="nav-link" href="examen">Examen</NavLink>
             <NavLink class="nav-link" href="apuntes">Apuntes</NavLink>
         </nav>
-        @* Handled by mnemo.js (no Blazor call needed). *@
-        <button type="button" class="theme-toggle" data-theme-toggle aria-label="Cambiar entre modo claro y oscuro" title="Modo claro / oscuro">
-            <span class="theme-icon-dark" aria-hidden="true">☾</span>
-            <span class="theme-icon-light" aria-hidden="true">☀</span>
-        </button>
+        <div class="header-tools">
+            <NavLink class="round-button settings-link" href="configuracion" aria-label="Configuración" title="Configuración">⚙</NavLink>
+            @* Handled by mnemo.js (no Blazor call needed). *@
+            <button type="button" class="round-button theme-toggle" data-theme-toggle aria-label="Cambiar entre modo claro y oscuro" title="Modo claro / oscuro">
+                <span class="theme-icon-dark" aria-hidden="true">☾</span>
+                <span class="theme-icon-light" aria-hidden="true">☀</span>
+            </button>
+        </div>
     </header>
 
     <main class="app-main">

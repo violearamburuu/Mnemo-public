@@ -55,6 +55,24 @@ public sealed class PageTests : IClassFixture<PageTests.Fixture>
     }
 
     [Fact]
+    public async Task SettingsPage_ByDefault_DoesNotLetAnyoneChangeTheKeys()
+    {
+        var html = await _fixture.Client.GetStringAsync("/configuracion");
+
+        Assert.Contains("Acá no se pueden cambiar las claves", html);
+        Assert.DoesNotContain("type=\"password\"", html);
+        Assert.DoesNotContain("Guardar y probar", html);
+    }
+
+    [Fact]
+    public async Task EveryPage_LinksToTheSettings()
+    {
+        var html = await _fixture.Client.GetStringAsync("/");
+
+        Assert.Contains("href=\"configuracion\"", html);
+    }
+
+    [Fact]
     public async Task EveryPage_TellsMnemoJsWhereMermaidIs_AndTheFileIsServed()
     {
         var html = await _fixture.Client.GetStringAsync("/");

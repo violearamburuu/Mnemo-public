@@ -1,0 +1,178 @@
+@page "/configuracion"
+@using Mnemo.Application.Llm
+@using Mnemo.Infrastructure.Llm
+@implements IDisposable
+@inject LlmKeyStore KeyStore
+@inject LlmPresets Presets
+@inject LlmProviderCatalog Catalog
+@inject LlmKeyTester Tester
+@inject IConfiguration Configuration
+
+<PageTitle>Configuración · Mnemo</PageTitle>
+
+<section class="page-intro">
+    <h1>Configuración</h1>
+    <p class="muted">Mnemo necesita una clave de IA para responder preguntas y armar exámenes y tarjetas. Las claves se guardan en la carpeta de datos de Mnemo, en este equipo.</p>
+</section>
+
+@if (Catalog.ConfiguredProviders.Count > 0)
+{
+    <div class="status info">
+        Este servidor ya tiene la IA configurada (@string.Join(", ", Catalog.ConfiguredProviders.Select(p => p.Name))).
+        Las claves que cargues acá se usan solo si eso falla.
+    </div>
+}
+
+@if (!_editable)
+{
+    <div class="status warning">
+        Acá no se pueden cambiar las claves: Mnemo no tiene usuarios, y desde la red cualquiera podría reemplazarlas.
+        Se configuran en el servidor (ver README, "LLM access").
+    </div>
+}
+else
+{
+    @foreach (var field in _fields)
+    {
+        <form class="card key-card" @onsubmit="() => SaveAsync(field)" @onsubmit:preventDefault>
+            <h2>@field.Preset.Name</h2>
+            <p class="muted">@field.Help <a href="@field.KeyUrl" target="_blank" rel="noopener">Conseguir una clave gratis</a></p>
+            <p>
+                @if (field.SavedKey(_keys).Length == 0)
+                {
+                    <span>Sin clave guardada.</span>
+                }
+                else
+                {
+                    <span>Clave guardada: <code>…@LastCharacters(field.SavedKey(_keys))</code></span>
+                }
+            </p>
+            <label class="field">
+                <span class="field-label">Clave nueva</span>
+                <input class="input" type="password" autocomplete="off" spellcheck="false"
+                       @bind="field.Input" @bind:event="oninput" disabled="@_busy" />
+            </label>
+            <div class="actions">
+                <button class="button" type="submit" disabled="@(_busy || string.IsNullOrWhiteSpace(field.Input))">Guardar y probar</button>
+                @if (field.SavedKey(_keys).Length > 0)
+                {
+                    <button class="button secondary" type="button" disabled="@_busy" @onclick="() => TestAsync(field, field.SavedKey(_keys))">Probar</button>
+                    <button class="button secondary" type="button" disabled="@_busy" @onclick="() => Clear(field)">Borrar</button>
+                }
+            </div>
+            @if (field.Busy)
+            {
+                <p class="muted"><span class="spinner"></span> Probando la clave…</p>
+            }
+            else if (field.Result is { } result)
+            {
+                <div class="status @(field.Succeeded ? "info" : "error")" role="status">@result</div>
+            }
+        </form>
+    }
+}
+
+@code {
+    // Off unless enabled: the page has no login, so it is only safe where Mnemo is reachable from this computer alone.
+    public const string KeysEditableSetting = "Mnemo:KeysEditableInApp";
+
+    private readonly CancellationTokenSource _cancellation = new();
+    private LlmKeys _keys = LlmKeys.None;
+    private List<KeyField> _fields = [];
+    private bool _busy;
+    private bool _editable;
+
+    protected override void OnInitialized()
+    {
+        _editable = Configuration.GetValue<bool>(KeysEditableSetting);
+        _keys = KeyStore.Load();
+        _fields =
+        [
+            new KeyField(Presets.Gemini, "Necesaria. Es la IA principal de Mnemo.", "https://aistudio.google.com/apikey",
+                keys => keys.GeminiApiKey, (keys, key) => keys with { GeminiApiKey = key }),
+            new KeyField(Presets.Groq, "Opcional. Se usa cuando Gemini falla o llega a su límite gratuito.", "https://console.groq.com/keys",
+                keys => keys.GroqApiKey, (keys, key) => keys with { GroqApiKey = key }),
+        ];
+    }
+
+    private async Task SaveAsync(KeyField field)
+    {
+        if (!_editable || _busy || string.IsNullOrWhiteSpace(field.Input))
+        {
+            return;
+        }
+
+        _keys = field.WithKey(_keys, field.Input);
+        KeyStore.Save(_keys);
+        _keys = KeyStore.Load();
+        field.Input = string.Empty;
+        await TestAsync(field, field.SavedKey(_keys));
+    }
+
+    private async Task TestAsync(KeyField field, string key)
+    {
+        if (!_editable)
+        {
+            return;
+        }
+
+        _busy = true;
+        field.Busy = true;
+        field.Result = null;
+        try
+        {
+            var problem = await Tester.FindProblemAsync(field.Preset with { ApiKey = key }, _cancellation.Token);
+            field.Succeeded = problem is null;
+            field.Result = problem is { } kind
+                ? ErrorMessages.For(kind)
+                : $"La clave funciona: {field.Preset.Name} respondió.";
+        }
+        catch (OperationCanceledException)
+        {
+            return;
+        }
+        finally
+        {
+            field.Busy = false;
+            _busy = false;
+        }
+    }
+
+    private void Clear(KeyField field)
+    {
+        if (!_editable)
+        {
+            return;
+        }
+
+        _keys = field.WithKey(_keys, string.Empty);
+        KeyStore.Save(_keys);
+        field.Result = null;
+    }
+
+    // Only the end of a saved key is ever sent to the browser, never the whole key.
+    private static string LastCharacters(string key) => key.Length <= 8 ? string.Empty : key[^4..];
+
+    public void Dispose()
+    {
+        _cancellation.Cancel();
+        _cancellation.Dispose();
+    }
+
+    private sealed class KeyField(
+        LlmProviderOptions preset, string help, string keyUrl,
+        Func<LlmKeys, string> savedKey, Func<LlmKeys, string, LlmKeys> withKey)
+    {
+        public LlmProviderOptions Preset { get; } = preset;
+        public string Help { get; } = help;
+        public string KeyUrl { get; } = keyUrl;
+        public string Input { get; set; } = string.Empty;
+        public bool Busy { get; set; }
+        public bool Succeeded { get; set; }
+        public string? Result { get; set; }
+
+        public string SavedKey(LlmKeys keys) => savedKey(keys);
+
+        public LlmKeys WithKey(LlmKeys keys, string key) => withKey(keys, key);
+    }
+}
