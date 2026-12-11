@@ -3,6 +3,10 @@
 Self-hosted study assistant built on my own university notes (exported from Notion).
 Ask questions and get answers from the notes with citations, or take an exam generated from them.
 
+**Language:** the app is built for Spanish notes. The UI is in Spanish (Uruguay), the AI is told to
+answer in Spanish, and the full-text search uses Spanish stopwords and stemming
+(`SpanishQueryBuilder`). Code, comments and docs are in English.
+
 > **About this repo:** this is the public copy of my private Mnemo repository. The commit history was
 > rewritten to remove personal and infrastructure details (server names, addresses, local keys and my own
 > planning notes). The code and the order of the commits are the same; commits that only changed those
