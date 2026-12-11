@@ -7,6 +7,7 @@ public static class DesktopMode
     public const string Setting = "Mnemo:Desktop";
     public const string SettingsFileName = "appsettings.Desktop.json";
     public const string Url = "http://localhost:5299";
+    public const string AllowedHosts = "localhost;127.0.0.1;[::1]";
 
     private const string SingleInstanceName = "Mnemo.Desktop.SingleInstance";
 

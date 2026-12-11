@@ -33,6 +33,9 @@ if (desktop)
     Console.OutputEncoding = System.Text.Encoding.UTF8;
     // Loopback only: Mnemo has no login, so on a network anyone could read the notes and change the AI keys.
     builder.WebHost.UseUrls(DesktopMode.Url);
+    // And only loopback host names: otherwise a website could rebind its own name to 127.0.0.1 (DNS rebinding)
+    // and read Mnemo from the browser.
+    builder.Configuration["AllowedHosts"] = DesktopMode.AllowedHosts;
 }
 
 builder.Services.AddRazorComponents()
