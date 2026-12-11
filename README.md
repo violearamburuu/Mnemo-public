@@ -1,7 +1,8 @@
 # Mnemo
 
-Self-hosted study assistant built on my own university notes (exported from Notion).
-Ask questions and get answers from the notes with citations, or take an exam generated from them.
+Study assistant built on my own university notes (exported from Notion). Ask questions and get answers from the
+notes with citations, take practice exams generated from them, or review quiz cards. It runs on a home server
+(Docker) or as a desktop app on Windows (see [Desktop version](#desktop-version-windows)).
 
 **Language:** the app is built for Spanish notes. The UI is in Spanish (Uruguay), the AI is told to
 answer in Spanish, and the full-text search uses Spanish stopwords and stemming
@@ -12,7 +13,8 @@ answer in Spanish, and the full-text search uses Spanish stopwords and stemming
 > local keys and my own planning notes). Server settings never live in the repo: they are read from files
 > that are not committed (see [Deploy on your own server](#deploy-on-your-own-server)).
 >
-> Status: working MVP that I use every day on a small home server.
+> Status: working MVP that I use every day on a small home server. The desktop build is published as a
+> [GitHub release](https://github.com/violearamburuu/Mnemo-public/releases).
 
 ## Run locally
 
@@ -26,7 +28,8 @@ dotnet test                                                # all tests, no netwo
 Health check: `GET /health` returns `Healthy`.
 
 The SQLite database (`mnemo.db`) is created and migrated at startup in `Mnemo:DataDirectory`
-(default `src/Mnemo.Web/data/` locally, `/app/data` in Docker).
+(default `src/Mnemo.Web/data/` locally, `/app/data` in Docker, `%LOCALAPPDATA%\Mnemo\data` in the desktop build).
+Locally the Configuración page lets you enter AI keys (`Mnemo:KeysEditableInApp` is on in `appsettings.Development.json`).
 
 ### Database migrations
 
@@ -42,10 +45,11 @@ The full-text index (`ChunksFts`, SQLite FTS5) is created with raw SQL in the `A
 | Project | What it holds |
 |---|---|
 | `src/Mnemo.Domain` | Entities and domain rules, no dependencies |
-| `src/Mnemo.Application` | Use cases: import, retrieval, ask, exam |
+| `src/Mnemo.Application` | Use cases: import, retrieval, ask, exam, quiz cards |
 | `src/Mnemo.Infrastructure` | EF Core (SQLite), file importer, LLM clients (OpenAI-compatible, fallback) |
-| `src/Mnemo.Web` | Blazor Server UI and HTTP endpoints |
+| `src/Mnemo.Web` | Blazor Server UI, HTTP endpoints and desktop mode |
 | `tests/Mnemo.Tests` | xUnit tests |
+| `desktop/` | Files added to the desktop build: `appsettings.Desktop.json`, `LEEME.txt` |
 
 ## Deploy
 
@@ -56,7 +60,10 @@ The image is built **on this PC** (Docker Desktop) and only runs on the home ser
 Nothing about the server is committed. You need:
 
 - A Linux server with Docker and Docker Compose, reachable over SSH with key auth (no password prompt).
-- A LiteLLM container on an external Docker network that the Mnemo container can join (see [LLM access](#llm-access)).
+- An OpenAI-compatible LLM API. `compose.yaml` expects a LiteLLM container on an external Docker network that the
+  Mnemo container joins (see [LLM access](#llm-access)). Without LiteLLM, create the network anyway
+  (`docker network create ai`) and put your providers in `.env` as `Llm__Providers__1__...` (provider 0, LiteLLM,
+  is skipped when `LITELLM_API_KEY` is empty).
 - Docker Desktop and the .NET SDK on the PC that runs `deploy.ps1`.
 
 Then configure two files, both ignored by git:
@@ -141,7 +148,7 @@ keys entered on the Configuración page, and `FallbackLlmClient` does the fallba
 
 ### Backups
 
-A backup script on the server (`~/apps/backup/make-backup.sh` in my setup) copies the database with `sqlite3 .backup` into
+Desktop build: close Mnemo and copy `%LOCALAPPDATA%\Mnemo`. Server: a backup script on the server (`~/apps/backup/make-backup.sh` in my setup) copies the database with `sqlite3 .backup` into
 `extra/mnemo.db` (the live files are skipped because the db runs in WAL mode). To restore: stop the container,
 copy that file to `~/apps/mnemo/data/mnemo.db`, start it again.
 
@@ -187,7 +194,8 @@ notes/
 ```
 
 - The import runs **when the app starts**, and again with the "Importar ahora" button on the Apuntes page. Locally the notes folder is `sample-notes/`
-  (`appsettings.Development.json`); on the server it is `~/apps/mnemo/notes/`.
+  (`appsettings.Development.json`); on the server it is `~/apps/mnemo/notes/`, in the desktop build
+  `%LOCALAPPDATA%\Mnemo\notes`.
 - Re-importing is safe: unchanged files are skipped (SHA-256 of the content), changed files replace their
   chunks, deleted files are removed. A missing notes folder deletes nothing.
 - Only `.md` files are imported. Images (`.png`, `.jpg`, `.gif`, `.webp`) next to a note are shown on its page
