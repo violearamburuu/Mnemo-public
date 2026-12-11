@@ -92,6 +92,7 @@ public sealed class NotesImporter(
     {
         var files = new List<NoteFile>();
         var paths = Directory.EnumerateFiles(notesDirectory, MarkdownPattern, SearchOption.AllDirectories)
+            .Where(path => !IsHidden(Path.GetRelativePath(notesDirectory, path)))
             .Order(StringComparer.Ordinal);
 
         foreach (var path in paths)
@@ -110,6 +111,10 @@ public sealed class NotesImporter(
 
         return files;
     }
+
+    // Hidden files and folders are skipped: the upload page stages files in ".uploads" before moving them in.
+    private static bool IsHidden(string relativePath) =>
+        relativePath.Split('/', '\\').Any(segment => segment.StartsWith('.'));
 
     private async Task<Subject> GetOrCreateSubjectAsync(
         Dictionary<string, Subject> subjects, string folderName, CancellationToken cancellationToken)

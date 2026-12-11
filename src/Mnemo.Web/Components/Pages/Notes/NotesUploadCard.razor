@@ -1,0 +1,192 @@
+@using Mnemo.Domain.Notes
+@using Mnemo.Web.Importing
+@implements IDisposable
+@inject NotesUploader Uploader
+@inject UploadLimits Limits
+@inject Toasts Toasts
+
+<form class="card" @onsubmit="UploadAsync" @onsubmit:preventDefault>
+    <div>
+        <h2>Subir apuntes</h2>
+        <p class="muted small">
+            Archivos .md, imágenes (.png, .jpg, .gif, .webp) o el .zip de tu exportación de Notion.
+            Si un archivo ya existe en la materia, se reemplaza.
+        </p>
+    </div>
+    <div class="form-row">
+        <label class="field">
+            <span class="field-label">Materia</span>
+            <input class="input" list="upload-subjects" placeholder="Elegí una o escribí una nueva"
+                   @bind="_subjectName" @bind:event="oninput" disabled="@_uploading" />
+            <datalist id="upload-subjects">
+                @foreach (var folder in _subjectFolders)
+                {
+                    <option value="@NotionName.Clean(folder)"></option>
+                }
+            </datalist>
+        </label>
+        <label class="field">
+            <span class="field-label">Archivos</span>
+            <InputFile @key="_inputKey" class="input" OnChange="OnFilesChosen" multiple accept="@UploadFileTypes.Accept"
+                       disabled="@_uploading" />
+        </label>
+    </div>
+    <div class="actions">
+        <button class="button" type="submit" disabled="@(!CanUpload)">
+            @if (_uploading)
+            {
+                <span class="spinner"></span><span>Subiendo…</span>
+            }
+            else
+            {
+                <span>Subir</span>
+            }
+        </button>
+    </div>
+    @if (_summary is not null)
+    {
+        <div class="status info small" role="status">@_summary</div>
+    }
+    @if (_errors.Count > 0)
+    {
+        <div class="status error small" role="alert">
+            @foreach (var error in _errors)
+            {
+                <div>@error</div>
+            }
+        </div>
+    }
+</form>
+
+@code {
+    [Parameter] public EventCallback OnUploaded { get; set; }
+
+    private readonly CancellationTokenSource _cancellation = new();
+    private readonly List<string> _errors = [];
+    private IReadOnlyList<string> _subjectFolders = [];
+    private IReadOnlyList<IBrowserFile> _files = [];
+    private string _subjectName = string.Empty;
+    private string? _summary;
+    private bool _uploading;
+    private int _inputKey;
+
+    private bool CanUpload => !_uploading && _files.Count > 0 && !string.IsNullOrWhiteSpace(_subjectName);
+
+    protected override void OnInitialized() => _subjectFolders = Uploader.GetSubjectFolders();
+
+    private void OnFilesChosen(InputFileChangeEventArgs args)
+    {
+        _errors.Clear();
+        _summary = null;
+        try
+        {
+            _files = args.GetMultipleFiles(Limits.MaxFilesPerUpload);
+        }
+        catch (InvalidOperationException)
+        {
+            _files = [];
+            _errors.Add($"Podés subir hasta {Limits.MaxFilesPerUpload} archivos a la vez.");
+        }
+    }
+
+    private async Task UploadAsync()
+    {
+        if (!CanUpload)
+        {
+            return;
+        }
+
+        _uploading = true;
+        _errors.Clear();
+        _summary = null;
+
+        string subjectFolder;
+        try
+        {
+            subjectFolder = Uploader.ResolveSubjectFolder(_subjectName);
+        }
+        catch (UploadRejectedException)
+        {
+            _errors.Add("El nombre de la materia no es válido. No puede empezar ni terminar con punto ni tener / \\ : * ? \" < > |.");
+            _uploading = false;
+            return;
+        }
+
+        // Read once: the source is disposed when the user leaves the page, and the token is still needed after that.
+        var cancellationToken = _cancellation.Token;
+        int saved;
+        var skipped = new List<string>();
+        try
+        {
+            using var upload = Uploader.BeginUpload(subjectFolder);
+            foreach (var file in _files)
+            {
+                var maxBytes = Limits.MaxBytesFor(file.Name);
+                if (file.Size > maxBytes)
+                {
+                    _errors.Add($"{file.Name}: pesa más de {maxBytes / UploadLimits.Megabyte} MB.");
+                    continue;
+                }
+
+                try
+                {
+                    await using var stream = file.OpenReadStream(maxBytes, cancellationToken);
+                    var result = await upload.SaveAsync(file.Name, stream, cancellationToken);
+                    skipped.AddRange(result.SkippedFiles);
+                }
+                catch (UploadRejectedException exception)
+                {
+                    _errors.Add(MessageFor(exception));
+                }
+                catch (IOException) when (!cancellationToken.IsCancellationRequested)
+                {
+                    _errors.Add($"{file.Name}: no se pudo subir o guardar. Probá de nuevo.");
+                }
+            }
+
+            cancellationToken.ThrowIfCancellationRequested();
+            saved = upload.Commit();
+        }
+        catch (Exception exception) when (cancellationToken.IsCancellationRequested
+                                          && exception is OperationCanceledException or IOException or JSDisconnectedException)
+        {
+            Toasts.Show("Subida cancelada. No se guardó ningún archivo.");
+            return;
+        }
+
+        _summary = $"{saved} {(saved == 1 ? "archivo guardado" : "archivos guardados")} en {NotionName.Clean(subjectFolder)}.";
+        if (skipped.Count > 0)
+        {
+            _summary += $" Se omitieron {skipped.Count} archivos del .zip que Mnemo no usa: {string.Join(", ", skipped.Take(10))}"
+                + (skipped.Count > 10 ? "…" : ".");
+        }
+
+        _files = [];
+        _inputKey++;
+        _subjectFolders = Uploader.GetSubjectFolders();
+        _uploading = false;
+
+        if (saved > 0)
+        {
+            await OnUploaded.InvokeAsync();
+        }
+    }
+
+    private string MessageFor(UploadRejectedException exception) => exception.Reason switch
+    {
+        UploadRejection.UnsupportedFormat => $"{exception.FileName}: formato no permitido. Se aceptan .md, imágenes y .zip.",
+        UploadRejection.ContentMismatch => $"{exception.FileName}: el contenido no coincide con la extensión del archivo.",
+        UploadRejection.TooLarge => $"{exception.FileName}: es demasiado grande (máximo {Limits.MaxFileBytes / UploadLimits.Megabyte} MB por archivo, "
+            + $"{Limits.MaxZipBytes / UploadLimits.Megabyte} MB por .zip y {Limits.MaxExtractedBytes / UploadLimits.Megabyte} MB descomprimido).",
+        UploadRejection.InvalidZip => $"{exception.FileName}: el .zip está dañado.",
+        UploadRejection.UnsafeZipPath => $"{exception.FileName}: el .zip tiene rutas que salen de la carpeta de la materia. No se guardó nada.",
+        UploadRejection.InvalidFileName => $"{exception.FileName}: el nombre del archivo no es válido.",
+        _ => $"{exception.FileName}: no se pudo guardar.",
+    };
+
+    public void Dispose()
+    {
+        _cancellation.Cancel();
+        _cancellation.Dispose();
+    }
+}

@@ -9,6 +9,7 @@ namespace Mnemo.Web.Importing;
 public sealed class ImportNotesOnStartup(
     IServiceScopeFactory scopeFactory,
     NotesFolder notesFolder,
+    NotesUploader uploader,
     ILogger<ImportNotesOnStartup> logger) : BackgroundService
 {
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
@@ -21,6 +22,7 @@ public sealed class ImportNotesOnStartup(
 
         try
         {
+            uploader.DeleteLeftoverUploads();
             await using var scope = scopeFactory.CreateAsyncScope();
             var importer = scope.ServiceProvider.GetRequiredService<INotesImporter>();
             await importer.ImportAsync(notesFolder.Path, stoppingToken);

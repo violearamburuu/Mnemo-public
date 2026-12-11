@@ -83,7 +83,7 @@ On the server (`~/apps/mnemo/`):
 |---|---|
 | `compose.yaml` | Copied by `deploy.ps1`, don't edit it there |
 | `.env` | `LITELLM_API_KEY`, created by hand, never committed |
-| `notes/` | Notion export, mounted read-only |
+| `notes/` | Notion export, mounted read-write (the Apuntes page saves uploads here); must be writable by the container user |
 | `data/` | SQLite database and data protection keys |
 
 URLs: `https://your-server.your-tailnet.ts.net:8443` (Tailscale Serve) or `http://your-server:8090`.
@@ -107,7 +107,8 @@ copy that file to `~/apps/mnemo/data/mnemo.db`, start it again.
 
 ## Import notes
 
-Export from Notion as **Markdown & CSV** and unzip it into the notes folder, one top-level folder per subject:
+Export from Notion as **Markdown & CSV** and upload it from the Apuntes page (see [Upload from the browser](#upload-from-the-browser)),
+or unzip it into the notes folder yourself, one top-level folder per subject:
 
 ```
 notes/
@@ -129,8 +130,9 @@ notes/
   removed, `<br>` in tables becomes ` · `. Code blocks are left as they are.
 - Subjects never mix: a note belongs to exactly one subject.
 
-**Notion "export page" zips** (one zip per page, `.md` + images at the zip root): unzip each one into **its own
-folder** inside the subject folder, or the `image.png` files of different pages overwrite each other:
+**Notion "export page" zips** (one zip per page, `.md` + images at the zip root): the upload page puts each one in its
+own folder automatically. When you unzip them by hand, unzip each one into **its own folder** inside the subject folder,
+or the `image.png` files of different pages overwrite each other:
 
 ```
 notes/Software Design/
@@ -138,7 +140,31 @@ notes/Software Design/
   Patrones GOF - Creacionales 3ecc…/image.png
 ```
 
-To update the notes on the server, copy the export there and restart the container:
+### Upload from the browser
+
+The "Subir apuntes" card on the Apuntes page saves files into a subject folder (pick an existing subject or type a
+new name) and then runs the import. It works from any device that can open Mnemo: the browser sends the files to the
+server. It accepts `.md`, images (`.png`, `.jpg`, `.jpeg`, `.gif`, `.webp`) and `.zip`.
+
+- Each file is checked by its content, not only its extension: magic bytes for images and zips, valid UTF-8 for `.md`.
+  Rejected files are listed with the reason; the rest of the upload is still saved.
+- A `.zip` is extracted with its folders. If it has exactly one `.md` at its root (a Notion page export), it goes into
+  a folder named after that note, so `image.png` files of different pages don't overwrite each other. `Part-N.zip`
+  files inside a large Notion export are extracted too (one level). Entries Mnemo doesn't use (`.csv`, `.pdf`, ...) are
+  skipped and listed.
+- A zip with a path that leaves the subject folder (`../`) is refused before anything is written.
+- Limits (`UploadLimits`): 20 MB per file, 200 MB per zip, 500 MB extracted, 5000 zip entries, 50 files per upload.
+- An existing file with the same name is replaced.
+- The whole upload is staged in `notes/.uploads/<id>/` and moved into the subject only when every file is done.
+  Leaving the page cancels it: the staging folder is deleted, the notes stay as they were, and a "Subida cancelada"
+  message shows on the next page. Leftover staging folders (app restarted mid-upload) are deleted at startup. The
+  importer skips hidden files and folders (names starting with `.`), so staged files are never imported.
+- Locally the notes folder is `sample-notes/`, so uploads made while running locally land in the repo: don't commit them.
+- PDFs are not accepted yet: the importer only reads Markdown.
+
+### Copy the notes by hand
+
+To update the notes on the server without the browser, copy the export there and restart the container:
 
 ```powershell
 scp -r ".\Theory of Computation" user@your-server:apps/mnemo/notes/

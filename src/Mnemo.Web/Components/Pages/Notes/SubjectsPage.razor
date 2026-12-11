@@ -46,13 +46,15 @@
     }
 </div>
 
+<NotesUploadCard OnUploaded="ImportAsync" />
+
 @if (_subjects is null)
 {
     <p class="muted"><span class="spinner"></span> Cargando materias…</p>
 }
 else if (_subjects.Count == 0)
 {
-    <div class="status info">Todavía no hay apuntes. Copiá tu exportación de Notion a la carpeta de notas y tocá "Importar ahora".</div>
+    <div class="status info">Todavía no hay apuntes. Subí tu exportación de Notion arriba, o copiala a la carpeta de notas y tocá "Importar ahora".</div>
 }
 else
 {

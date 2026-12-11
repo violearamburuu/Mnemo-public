@@ -30,3 +30,4 @@ PROGRESS.md
 Thumbs.db
 .DS_Store
 /src/Mnemo.Web/data/
+/sample-notes/.uploads/

@@ -22,6 +22,19 @@ public sealed class NotesImporterTests : IDisposable
     }
 
     [Fact]
+    public async Task Import_SkipsHiddenFoldersAndFiles()
+    {
+        _notes.Write("Redes/Capas.md", "# Capas\n## OSI\nSiete capas.");
+        _notes.Write(".uploads/abc/Redes/TCP.md", "# TCP\n## Handshake\nTres pasos.");
+        _notes.Write("Redes/._Capas.md", "basura");
+
+        var report = await ImportAsync();
+
+        Assert.Equal(1, report.TotalNotes);
+        Assert.Equal(1, report.Subjects);
+    }
+
+    [Fact]
     public async Task FirstImport_CreatesSubjectsFromTopLevelFolders()
     {
         _notes.Write($"Theory of Computation {NotionId}/Automatas {NotionId}.md", "# Autómatas\n## AFD\nUn autómata finito.");

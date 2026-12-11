@@ -1,0 +1,49 @@
+@implements IDisposable
+@inject Toasts Toasts
+
+@if (Toasts.Message is { } message)
+{
+    <div class="toast" role="status">
+        <span>@message</span>
+        <button type="button" class="toast-close" aria-label="Cerrar" @onclick="Toasts.Dismiss">✕</button>
+    </div>
+}
+
+@code {
+    private static readonly TimeSpan VisibleFor = TimeSpan.FromSeconds(6);
+    private CancellationTokenSource? _autoDismiss;
+
+    protected override void OnInitialized() => Toasts.Changed += OnChanged;
+
+    private void OnChanged() => _ = InvokeAsync(ShowAsync);
+
+    private async Task ShowAsync()
+    {
+        _autoDismiss?.Cancel();
+        _autoDismiss?.Dispose();
+        _autoDismiss = null;
+        StateHasChanged();
+
+        if (Toasts.Message is null)
+        {
+            return;
+        }
+
+        var autoDismiss = _autoDismiss = new CancellationTokenSource();
+        try
+        {
+            await Task.Delay(VisibleFor, autoDismiss.Token);
+            Toasts.Dismiss();
+        }
+        catch (OperationCanceledException)
+        {
+        }
+    }
+
+    public void Dispose()
+    {
+        Toasts.Changed -= OnChanged;
+        _autoDismiss?.Cancel();
+        _autoDismiss?.Dispose();
+    }
+}

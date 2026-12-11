@@ -23,7 +23,7 @@ services:
       DOTNET_GCHeapHardLimit: "0xB400000"   # 180 MB
     volumes:
       - ./data:/app/data
-      - ./notes:/app/notes:ro
+      - ./notes:/app/notes
     networks: [ai]
     mem_limit: 256m
 

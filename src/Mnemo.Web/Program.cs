@@ -30,8 +30,11 @@ var notesDirectory = builder.Configuration["Mnemo:NotesDirectory"]
     ?? Path.Combine(builder.Environment.ContentRootPath, "notes");
 builder.Services.AddSingleton(new NotesFolder(Path.GetFullPath(notesDirectory, builder.Environment.ContentRootPath)));
 builder.Services.AddHostedService<ImportNotesOnStartup>();
+builder.Services.AddSingleton(new UploadLimits());
+builder.Services.AddSingleton<NotesUploader>();
 builder.Services.AddSingleton<MarkdownRenderer>();
 builder.Services.AddSingleton<ServiceRunner>();
+builder.Services.AddScoped<Toasts>();
 
 var app = builder.Build();
 
