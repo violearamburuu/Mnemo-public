@@ -25,7 +25,10 @@ public class FallbackLlmClientTests
     [Theory]
     [InlineData(LlmErrorKind.Unavailable)]
     [InlineData(LlmErrorKind.Timeout)]
-    public async Task Complete_ProviderDownOrSlow_MovesToTheNextOneWithoutWaiting(LlmErrorKind kind)
+    [InlineData(LlmErrorKind.Unauthorized)]
+    [InlineData(LlmErrorKind.Forbidden)]
+    [InlineData(LlmErrorKind.InvalidResponse)]
+    public async Task Complete_AnyFailure_MovesToTheNextProviderWithoutWaiting(LlmErrorKind kind)
     {
         var first = new FakeLlmClient().Throw(kind);
         var second = new FakeLlmClient().Reply("segundo");
@@ -93,21 +96,6 @@ public class FallbackLlmClientTests
 
         Assert.Equal("segundo", reply);
         Assert.Equal(2, first.Requests.Count);
-    }
-
-    [Theory]
-    [InlineData(LlmErrorKind.Unauthorized)]
-    [InlineData(LlmErrorKind.Forbidden)]
-    [InlineData(LlmErrorKind.InvalidResponse)]
-    public async Task Complete_SetupOrReplyProblem_FailsWithoutFallingBack(LlmErrorKind kind)
-    {
-        var first = new FakeLlmClient().Throw(kind);
-        var second = new FakeLlmClient();
-
-        var exception = await Assert.ThrowsAsync<LlmException>(() => CreateClient(first, second).CompleteAsync(Request));
-
-        Assert.Equal(kind, exception.Kind);
-        Assert.Empty(second.Requests);
     }
 
     [Fact]

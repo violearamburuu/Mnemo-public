@@ -21,6 +21,8 @@ public sealed class FallbackLlmClient(
             throw new LlmException(LlmErrorKind.NotConfigured, "No LLM provider has an API key.");
         }
 
+        // Every failure moves on, setup errors (wrong key, unknown model) included: one broken provider must not
+        // block the others. Each failure is logged; a broken key shows up when testing it in the settings.
         LlmException? lastFailure = null;
         foreach (var provider in providers)
         {
@@ -30,7 +32,7 @@ public sealed class FallbackLlmClient(
                 {
                     return await provider.CompleteAsync(request, cancellationToken);
                 }
-                catch (LlmException exception) when (IsTemporary(exception.Kind))
+                catch (LlmException exception)
                 {
                     lastFailure = exception;
                     if (attempt == 1 && RetryWait(exception) is { } wait)
@@ -47,10 +49,6 @@ public sealed class FallbackLlmClient(
 
         throw lastFailure!;
     }
-
-    // Wrong keys and bad requests are not temporary: falling back would hide a setup problem.
-    private static bool IsTemporary(LlmErrorKind kind) =>
-        kind is LlmErrorKind.RateLimited or LlmErrorKind.Unavailable or LlmErrorKind.Timeout;
 
     private static TimeSpan? RetryWait(LlmException exception)
     {

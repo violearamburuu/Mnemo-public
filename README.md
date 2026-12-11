@@ -97,9 +97,10 @@ Rollback: `ssh <server> "docker tag mnemo:<git-sha> mnemo:latest && cd ~/apps/mn
 
 Mnemo talks to any OpenAI-compatible chat API (`POST {BaseUrl}/chat/completions`). The services ask for a task
 (`Answer` or `Exam`) and each provider maps it to one of its models. Providers come from the `Llm:Providers` list,
-in order of preference; the ones without an API key are skipped. When a provider is rate limited, down or too
-slow, `FallbackLlmClient` moves to the next one (a 429 asking to wait 20 s or less is first retried once). Wrong
-keys are not retried on another provider, so a setup problem stays visible. Without any key the app still runs;
+in order of preference; the ones without an API key are skipped, and the ones with a key but a broken setup
+(no valid `BaseUrl`, a missing model) are skipped and logged at startup. When a provider fails for any reason,
+including a wrong key or an unknown model, `FallbackLlmClient` logs it and moves to the next one (a 429 asking to
+wait 20 s or less is first retried once); if all fail, the last error is shown. Without any key the app still runs;
 the Ask, Exam and Cards buttons show a "no AI key" message.
 
 | Setting | Example |
