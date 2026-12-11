@@ -114,6 +114,12 @@ the Ask, Exam and Cards buttons show a "no AI key" message.
 
 As environment variables, `:` becomes `__` (`Llm__Providers__0__ApiKey`).
 
+Keys can also be entered in the app, on the **Configuración** page (⚙ in the header): a Gemini key and an optional
+Groq key, each with a "Probar" button that sends a one-word request. They are saved in `llm-keys.json` in the data
+folder and used at once, without a restart, after the providers set in the configuration. Base URLs and model
+names for these two come from `Llm:Presets` in `appsettings.json`. The page has no login: anyone who can open
+Mnemo can change the keys.
+
 On the server, `compose.yaml` sets a single provider: the LiteLLM gateway (`LITELLM_BASE_URL`, default
 `http://litellm:4000/v1`, Docker network `ai`) with the key `LITELLM_API_KEY` from `.env` and the task aliases
 `mnemo-answer` and `mnemo-exam`, defined in the LiteLLM config. In my setup both use Gemini `gemini-3.6-flash` with

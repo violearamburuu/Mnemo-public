@@ -1,5 +1,6 @@
 using Microsoft.Extensions.DependencyInjection;
 using Mnemo.Application.Browsing;
+using Mnemo.Infrastructure.Llm;
 using Mnemo.Tests.Importing;
 
 namespace Mnemo.Tests.Web;
@@ -52,6 +53,37 @@ public sealed class PageTests : IClassFixture<PageTests.Fixture>
         Assert.Contains("Todavía no hay tarjetas acá", html);
         Assert.Contains("Crear 10 tarjetas", html);
         Assert.DoesNotContain(">Repasar", html);
+    }
+
+    [Fact]
+    public async Task SettingsPage_ShowsBothKeysAndOnlyTheEndOfASavedKey()
+    {
+        var keyStore = _fixture.Service<LlmKeyStore>();
+        keyStore.Save(new LlmKeys("gemini-secret-key-wxyz", ""));
+        try
+        {
+            var html = await _fixture.Client.GetStringAsync("/configuracion");
+
+            Assert.Contains("Configuración", html);
+            Assert.Contains("Gemini", html);
+            Assert.Contains("Groq", html);
+            Assert.Contains("…wxyz", html);
+            Assert.Contains("Sin clave guardada.", html);
+            Assert.DoesNotContain("gemini-secret-key", html);
+            Assert.DoesNotContain("Este servidor ya tiene la IA configurada", html);
+        }
+        finally
+        {
+            keyStore.Save(LlmKeys.None);
+        }
+    }
+
+    [Fact]
+    public async Task EveryPage_LinksToTheSettings()
+    {
+        var html = await _fixture.Client.GetStringAsync("/");
+
+        Assert.Contains("href=\"configuracion\"", html);
     }
 
     [Fact]
@@ -148,6 +180,8 @@ public sealed class PageTests : IClassFixture<PageTests.Fixture>
             Client = _factory.CreateClient();
             await _factory.ImportNotesAsync(_notes.Root);
         }
+
+        public T Service<T>() where T : notnull => _factory.Services.GetRequiredService<T>();
 
         public async Task<T> CatalogAsync<T>(Func<INotesCatalog, Task<T>> query)
         {
