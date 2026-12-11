@@ -32,8 +32,38 @@ public sealed record LlmProviderOptions
         _ => throw new ArgumentOutOfRangeException(nameof(task), task, "Unknown LLM task."),
     };
 
-    public static IReadOnlyList<LlmProviderOptions> ReadConfigured(IConfiguration configuration) =>
-        (configuration.GetSection(SectionName).Get<List<LlmProviderOptions>>() ?? [])
+    public IReadOnlyList<string> Problems()
+    {
+        var problems = new List<string>();
+        if (!Uri.TryCreate(BaseUrl, UriKind.Absolute, out var url) || url.Scheme is not ("http" or "https"))
+        {
+            problems.Add("BaseUrl must be an absolute http(s) URL.");
+        }
+
+        if (string.IsNullOrWhiteSpace(AnswerModel) || string.IsNullOrWhiteSpace(ExamModel))
+        {
+            problems.Add("AnswerModel and ExamModel are required.");
+        }
+
+        if (TimeoutSeconds <= 0)
+        {
+            problems.Add("TimeoutSeconds must be greater than 0.");
+        }
+
+        return problems;
+    }
+
+    // A provider without a key is left out on purpose (e.g. an optional second provider). One with a key but a
+    // broken setup is left out too, and reported, so it can't stop the other providers from working.
+    public static LlmProviderSetup ReadConfigured(IConfiguration configuration)
+    {
+        var withKey = (configuration.GetSection(SectionName).Get<List<LlmProviderOptions>>() ?? [])
             .Where(provider => provider.IsConfigured)
             .ToList();
+        return new LlmProviderSetup(
+            withKey.Where(provider => provider.Problems().Count == 0).ToList(),
+            withKey.Where(provider => provider.Problems().Count > 0)
+                .Select(provider => $"{provider.Name}: {string.Join(" ", provider.Problems())}")
+                .ToList());
+    }
 }

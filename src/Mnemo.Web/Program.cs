@@ -2,6 +2,7 @@ using System.Globalization;
 using Microsoft.AspNetCore.DataProtection;
 using Mnemo.Application;
 using Mnemo.Infrastructure;
+using Mnemo.Infrastructure.Llm;
 using Mnemo.Web.Components;
 using Mnemo.Web.Importing;
 using Mnemo.Web.Rendering;
@@ -39,6 +40,10 @@ builder.Services.AddScoped<Toasts>();
 var app = builder.Build();
 
 app.Services.ApplyDatabaseMigrations();
+foreach (var skipped in app.Services.GetRequiredService<LlmProviderSetup>().SkippedProviders)
+{
+    app.Logger.LogWarning("LLM provider skipped: {Problem}", skipped);
+}
 
 if (!app.Environment.IsDevelopment())
 {

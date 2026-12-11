@@ -51,7 +51,9 @@ public static class DependencyInjection
     private static void AddLlmClient(IServiceCollection services, IConfiguration configuration)
     {
         // No provider with a key: the client fails with NotConfigured and the app still runs without AI.
-        var providers = LlmProviderOptions.ReadConfigured(configuration);
+        var setup = LlmProviderOptions.ReadConfigured(configuration);
+        var providers = setup.Providers;
+        services.AddSingleton(setup);
         services.AddHttpClient();
         for (var index = 0; index < providers.Count; index++)
         {
