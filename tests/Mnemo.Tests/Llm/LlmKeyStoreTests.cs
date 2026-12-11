@@ -24,6 +24,20 @@ public sealed class LlmKeyStoreTests : IDisposable
     }
 
     [Fact]
+    public void Save_OnLinux_OnlyTheOwnerCanReadTheFile()
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        new LlmKeyStore(FilePath).Save(new LlmKeys("gemini-key", ""));
+        new LlmKeyStore(FilePath).Save(new LlmKeys("otra", ""));
+
+        Assert.Equal(UnixFileMode.UserRead | UnixFileMode.UserWrite, File.GetUnixFileMode(FilePath));
+    }
+
+    [Fact]
     public void Save_ReplacesWhatWasLoaded()
     {
         var store = new LlmKeyStore(FilePath);
