@@ -10,7 +10,6 @@ namespace Mnemo.Tests.Exams;
 
 public class ExamGeneratorTests
 {
-    private static readonly LlmOptions Options = new() { ApiKey = "test" };
     private static readonly RetrievedChunk[] Chunks =
         [Chunk(1, topic: "A"), Chunk(2, topic: "B"), Chunk(3, topic: "C"), Chunk(4, topic: "D"), Chunk(5, topic: "E")];
 
@@ -65,7 +64,7 @@ public class ExamGeneratorTests
         await CreateGenerator(llm).GenerateAsync(new ExamRequest(SubjectId, QuestionCount: 2));
 
         var request = Assert.Single(llm.Requests);
-        Assert.Equal("mnemo-exam", request.Model);
+        Assert.Equal(LlmTask.Exam, request.Task);
         Assert.True(request.ExpectJson);
         Assert.Equal(2, SlotTypes(request).Count);
         Assert.Contains("Excerpt (Nota: Nota 1 — Sección:", request.UserPrompt);
@@ -120,7 +119,7 @@ public class ExamGeneratorTests
 
     private static ExamGenerator CreateGenerator(FakeLlmClient llm, FakeCatalog? catalog = null) =>
         new(catalog ?? new FakeCatalog(Chunks), new ExamChunkSampler(new Random(1)), new StructuredLlmCaller(llm),
-            Options, new Random(7));
+            new Random(7));
 
     /// <summary>Takes a valid reply and introduces one kind of mistake.</summary>
     private static string Break(string validReply, string mistake)

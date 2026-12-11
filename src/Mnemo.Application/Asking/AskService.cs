@@ -9,7 +9,7 @@ namespace Mnemo.Application.Asking;
 /// Answers a question from the notes of one subject: search → numbered excerpts → LLM → answer with citations.
 /// Citations are mapped back to chunks in code, so an answer can never cite something that wasn't retrieved.
 /// </summary>
-public sealed partial class AskService(IChunkRetriever retriever, StructuredLlmCaller llm, LlmOptions options)
+public sealed partial class AskService(IChunkRetriever retriever, StructuredLlmCaller llm)
 {
     public const int MaxQuestionLength = 1000;
 
@@ -40,7 +40,7 @@ public sealed partial class AskService(IChunkRetriever retriever, StructuredLlmC
         var outlines = await retriever.FindOutlinesAsync(subjectId, question, cancellationToken: cancellationToken);
         IReadOnlyList<RetrievedChunk> chunks = [.. sections, .. outlines.Where(o => o.Topics.Count >= 2).Select(ToExcerpt)];
 
-        var request = new LlmRequest(options.AnswerModel, AskPromptBuilder.SystemPrompt,
+        var request = new LlmRequest(LlmTask.Answer, AskPromptBuilder.SystemPrompt,
             AskPromptBuilder.BuildUserPrompt(question, chunks));
         var reply = await llm.CompleteJsonAsync<AskReply>(request, r => Validate(r, chunks.Count), cancellationToken);
 

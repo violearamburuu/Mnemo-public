@@ -52,7 +52,7 @@ public sealed class LiteLlmClient(HttpClient httpClient, LlmOptions options) : I
         }
     }
 
-    private static ChatRequest ToChatRequest(LlmRequest request)
+    private ChatRequest ToChatRequest(LlmRequest request)
     {
         var messages = new List<ChatMessage>
         {
@@ -66,7 +66,7 @@ public sealed class LiteLlmClient(HttpClient httpClient, LlmOptions options) : I
         }
 
         return new ChatRequest(
-            request.Model,
+            options.ModelFor(request.Task),
             messages,
             request.Temperature,
             request.ExpectJson ? new ResponseFormat("json_object") : null);

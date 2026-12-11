@@ -22,5 +22,12 @@ public sealed record LlmOptions
     /// </summary>
     public TimeSpan Timeout { get; init; } = TimeSpan.FromSeconds(150);
 
+    public string ModelFor(LlmTask task) => task switch
+    {
+        LlmTask.Answer => AnswerModel,
+        LlmTask.Exam => ExamModel,
+        _ => throw new ArgumentOutOfRangeException(nameof(task), task, "Unknown LLM task."),
+    };
+
     public bool IsConfigured => !string.IsNullOrWhiteSpace(ApiKey);
 }

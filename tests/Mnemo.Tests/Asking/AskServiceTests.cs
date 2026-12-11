@@ -9,7 +9,6 @@ namespace Mnemo.Tests.Asking;
 public class AskServiceTests
 {
     private const int SubjectId = 3;
-    private static readonly LlmOptions Options = new() { ApiKey = "test" };
 
     private static readonly RetrievedChunk Bias = Chunk(10, "Sesgo y Varianza", ["Sesgo"], "El sesgo es el error por supuestos simplificados.");
     private static readonly RetrievedChunk Variance = Chunk(11, "Sesgo y Varianza", ["Varianza"], "La varianza mide la sensibilidad a los datos.");
@@ -38,7 +37,7 @@ public class AskServiceTests
         await CreateService(llm, Bias, Variance).AskAsync(SubjectId, "  ¿Qué es la varianza?  ");
 
         var request = Assert.Single(llm.Requests);
-        Assert.Equal("mnemo-answer", request.Model);
+        Assert.Equal(LlmTask.Answer, request.Task);
         Assert.True(request.ExpectJson);
         Assert.Contains("[1] Nota: Sesgo y Varianza — Sección: Sesgo", request.UserPrompt);
         Assert.Contains("[2] Nota: Sesgo y Varianza — Sección: Varianza", request.UserPrompt);
@@ -147,7 +146,7 @@ public class AskServiceTests
         var retriever = new FakeRetriever([Bias]);
         var llm = new FakeLlmClient().Reply("""{"found": true, "answer": "Sí [1].", "citations": [1]}""");
 
-        await new AskService(retriever, new StructuredLlmCaller(llm), Options).AskAsync(SubjectId, "sesgo");
+        await new AskService(retriever, new StructuredLlmCaller(llm)).AskAsync(SubjectId, "sesgo");
 
         Assert.Equal([SubjectId], retriever.SearchedSubjects);
     }
@@ -159,7 +158,7 @@ public class AskServiceTests
         var llm = new FakeLlmClient().Reply("""
             {"found": true, "answer": "Vimos Singleton, Factory Method y Builder [3].", "citations": [3]}
             """);
-        var service = new AskService(new FakeRetriever([Bias, Variance], [outline]), new StructuredLlmCaller(llm), Options);
+        var service = new AskService(new FakeRetriever([Bias, Variance], [outline]), new StructuredLlmCaller(llm));
 
         var result = await service.AskAsync(SubjectId, "¿Qué patrones creacionales vimos?");
 
@@ -176,7 +175,7 @@ public class AskServiceTests
     {
         var outline = new NoteOutline(7, SubjectId, 70, "Deploy", ["IIS"]);
         var llm = new FakeLlmClient().Reply("""{"found": true, "answer": "Sí [1].", "citations": [1]}""");
-        var service = new AskService(new FakeRetriever([Bias], [outline]), new StructuredLlmCaller(llm), Options);
+        var service = new AskService(new FakeRetriever([Bias], [outline]), new StructuredLlmCaller(llm));
 
         await service.AskAsync(SubjectId, "¿Deploy?");
 
@@ -184,7 +183,7 @@ public class AskServiceTests
     }
 
     private static AskService CreateService(FakeLlmClient llm, params RetrievedChunk[] chunks) =>
-        new(new FakeRetriever(chunks), new StructuredLlmCaller(llm), Options);
+        new(new FakeRetriever(chunks), new StructuredLlmCaller(llm));
 
     private static RetrievedChunk Chunk(int id, string title, string[] headings, string text) =>
         new(id, NoteId: 1, SubjectId, title, new HeadingPath(headings), text);

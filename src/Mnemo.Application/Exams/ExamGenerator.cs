@@ -12,7 +12,6 @@ public sealed class ExamGenerator(
     IChunkCatalog catalog,
     ExamChunkSampler sampler,
     StructuredLlmCaller llm,
-    LlmOptions options,
     Random random)
 {
     /// <summary>About 60% multiple choice and 40% open questions.</summary>
@@ -36,7 +35,7 @@ public sealed class ExamGenerator(
         var types = AssignTypes(picked.Count);
         var slots = picked.Zip(types, (chunk, type) => (chunk, type)).ToList();
 
-        var llmRequest = new LlmRequest(options.ExamModel, ExamPromptBuilder.GenerationSystemPrompt,
+        var llmRequest = new LlmRequest(LlmTask.Exam, ExamPromptBuilder.GenerationSystemPrompt,
             ExamPromptBuilder.BuildGenerationPrompt(slots), Temperature: 0.7);
         var reply = await llm.CompleteJsonAsync<GeneratedExam>(llmRequest, exam => Validate(exam, types), cancellationToken);
 

@@ -9,7 +9,6 @@ namespace Mnemo.Tests.Exams;
 
 public class ExamGraderTests
 {
-    private static readonly LlmOptions Options = new() { ApiKey = "test" };
     private static readonly DateTimeOffset Now = new(2026, 11, 28, 18, 0, 0, TimeSpan.Zero);
 
     // Q1 multiple choice (correct = "Sesgo alto"), Q2 and Q3 open.
@@ -72,7 +71,7 @@ public class ExamGraderTests
             [new ExamAnswer(2, "Se entrenan modelos con bootstrap y se promedian."), new ExamAnswer(3, "Combina modelos.")]);
 
         var request = Assert.Single(llm.Requests);
-        Assert.Equal("mnemo-exam", request.Model);
+        Assert.Equal(LlmTask.Exam, request.Task);
         Assert.Contains("Question 2: Explicá el bagging.", request.UserPrompt);
         Assert.Contains("Student's answer: Combina modelos.", request.UserPrompt);
         Assert.Contains("Expected key points: Modelos secuenciales que corrigen errores.", request.UserPrompt);
@@ -167,7 +166,7 @@ public class ExamGraderTests
     }
 
     private ExamGrader CreateGrader(FakeLlmClient llm) =>
-        new(new StructuredLlmCaller(llm), _store, Options, new FakeTimeProvider(Now));
+        new(new StructuredLlmCaller(llm), _store, new FakeTimeProvider(Now));
 
     private sealed class FakeStore : IExamAttemptStore
     {

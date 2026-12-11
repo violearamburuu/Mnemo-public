@@ -14,7 +14,6 @@ public sealed class CardGenerator(
     ICardStore store,
     ExamChunkSampler sampler,
     StructuredLlmCaller llm,
-    LlmOptions options,
     TimeProvider timeProvider)
 {
     /// <returns>The number of cards created.</returns>
@@ -35,7 +34,7 @@ public sealed class CardGenerator(
         var existingFronts = await store.GetFrontsByChunkAsync(request.SubjectId, cancellationToken);
         var slots = sampler.Pick(PreferUncovered(chunks, existingFronts, request.CardCount), request.CardCount);
 
-        var llmRequest = new LlmRequest(options.ExamModel, CardPromptBuilder.SystemPrompt,
+        var llmRequest = new LlmRequest(LlmTask.Exam, CardPromptBuilder.SystemPrompt,
             CardPromptBuilder.BuildPrompt(slots, existingFronts), Temperature: 0.7);
         var reply = await llm.CompleteJsonAsync<GeneratedCards>(llmRequest, cards => Validate(cards, slots.Count), cancellationToken);
 
