@@ -7,13 +7,12 @@ Ask questions and get answers from the notes with citations, or take an exam gen
 answer in Spanish, and the full-text search uses Spanish stopwords and stemming
 (`SpanishQueryBuilder`). Code, comments and docs are in English.
 
-> **About this repo:** this is the public copy of my private Mnemo repository. The commit history was
-> rewritten to remove personal and infrastructure details (server names, addresses, local keys and my own
-> planning notes). The code and the order of the commits are the same; commits that only changed those
-> planning notes were dropped.
+> **About this repo:** this is the repo I develop, test and deploy Mnemo from. It started as a private repo;
+> its early history was rewritten to remove personal and infrastructure details (server names, addresses,
+> local keys and my own planning notes). Server settings never live in the repo: they are read from files
+> that are not committed (see [Deploy on your own server](#deploy-on-your-own-server)).
 >
-> Status: working MVP that I use every day on a small home server. The deploy setup below is mine:
-> change the placeholders (see [Configure before deploying](#configure-before-deploying)) to match yours.
+> Status: working MVP that I use every day on a small home server.
 
 ## Run locally
 
@@ -52,20 +51,25 @@ The full-text index (`ChunksFts`, SQLite FTS5) is created with raw SQL in the `A
 
 The image is built **on this PC** (Docker Desktop) and only runs on the home server.
 
-### Configure before deploying
+### Deploy on your own server
 
-The repo uses placeholders for the server. Replace them with your own values:
+Nothing about the server is committed. You need:
 
-| Where | Placeholder | Set it to |
-|---|---|---|
-| `deploy.ps1` | `$Server = 'user@your-server'` | SSH target of your server (key auth, no password prompt) |
-| `deploy.ps1` | `$RemoteDir`, `$AppUrl` | Folder for `compose.yaml` on the server, URL printed at the end |
-| `compose.yaml` | `user: "1000:1000"` | uid:gid of your server user (`id -u`, `id -g`), so it can write `./data` |
-| `compose.yaml` | network `ai`, `LITELLM_BASE_URL` | External Docker network where your LiteLLM container runs |
-| `compose.yaml` | `TZ` | Your time zone |
-| Docs and comments | `your-server`, `your-server.your-tailnet.ts.net` | Your server's hostname and Tailscale name |
+- A Linux server with Docker and Docker Compose, reachable over SSH with key auth (no password prompt).
+- A LiteLLM container on an external Docker network that the Mnemo container can join (see [LLM access](#llm-access)).
+- Docker Desktop and the .NET SDK on the PC that runs `deploy.ps1`.
 
-HTTPS (needed for the iPhone home screen app) comes from Tailscale Serve in front of port 8090,
+Then configure two files, both ignored by git:
+
+1. **`deploy.local.ps1` on the PC:** copy `deploy.local.example.ps1` and set `$Server` (`user@host`),
+   `$RemoteDir` (folder on the server, relative to the home folder) and `$AppUrls` (printed after the deploy).
+   Instead of the file you can set `MNEMO_DEPLOY_SERVER`, `MNEMO_DEPLOY_DIR` and `MNEMO_APP_URLS`.
+   Without these values `deploy.ps1` stops and lists what is missing.
+2. **`.env` on the server**, next to `compose.yaml`: copy `.env.example` and fill it in: the LiteLLM key,
+   `MNEMO_ALLOWED_HOSTS` (the host names you open Mnemo with, plus `localhost`), the uid/gid of your user
+   (`id -u`, `id -g`), the Docker network of LiteLLM and the time zone.
+
+HTTPS (needed for the iPhone home screen app) can come from Tailscale Serve in front of port 8090,
 for example `tailscale serve --bg --https=8443 http://localhost:8090`.
 
 ```powershell
@@ -74,20 +78,20 @@ powershell -ExecutionPolicy Bypass -File .\deploy.ps1 -SkipTests
 ```
 
 What it does: `dotnet test` → `docker build` (tags `mnemo:latest` and `mnemo:<git-sha>`) →
-`docker save | ssh your-server docker load` → copies `compose.yaml` to `~/apps/mnemo/` →
+`docker save | ssh <server> docker load` → copies `compose.yaml` to the server folder →
 `docker compose up -d` → waits for `/health`.
 
-On the server (`~/apps/mnemo/`):
+On the server (`$RemoteDir`, for example `~/apps/mnemo/`):
 
 | Path | What |
 |---|---|
 | `compose.yaml` | Copied by `deploy.ps1`, don't edit it there |
-| `.env` | `LITELLM_API_KEY`, created by hand, never committed |
+| `.env` | Key and server settings (see `.env.example`), created by hand, never committed |
 | `notes/` | Notion export, mounted read-write (the Apuntes page saves uploads here); must be writable by the container user |
 | `data/` | SQLite database and data protection keys |
 
-URLs: `https://your-server.your-tailnet.ts.net:8443` (Tailscale Serve) or `http://your-server:8090`.
-Rollback: `ssh your-server "docker tag mnemo:<git-sha> mnemo:latest && cd ~/apps/mnemo && docker compose up -d"`.
+The app listens on port 8090 of the server.
+Rollback: `ssh <server> "docker tag mnemo:<git-sha> mnemo:latest && cd ~/apps/mnemo && docker compose up -d"`.
 
 ### LLM access
 
