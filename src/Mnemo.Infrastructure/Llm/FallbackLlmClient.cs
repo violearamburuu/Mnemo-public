@@ -3,19 +3,13 @@ using Mnemo.Application.Llm;
 
 namespace Mnemo.Infrastructure.Llm;
 
-/// <summary>
-/// Tries each provider in order and moves to the next one when a provider is rate limited, down or too slow.
-/// The rest of the app sees a single <see cref="ILlmClient"/>. Without LiteLLM this replaces its fallbacks.
-/// </summary>
 public sealed class FallbackLlmClient(
     IReadOnlyList<ILlmClient> providers,
     ILogger<FallbackLlmClient> logger,
     Func<TimeSpan, CancellationToken, Task>? delay = null) : ILlmClient
 {
-    /// <summary>A 429 is retried once on the same provider when it asks to wait at most this long.</summary>
     public static readonly TimeSpan MaxRetryWait = TimeSpan.FromSeconds(20);
 
-    /// <summary>Wait before that retry when the provider doesn't say how long.</summary>
     public static readonly TimeSpan DefaultRetryWait = TimeSpan.FromSeconds(2);
 
     private readonly Func<TimeSpan, CancellationToken, Task> _delay = delay ?? Task.Delay;
@@ -65,7 +59,8 @@ public sealed class FallbackLlmClient(
             return null;
         }
 
-        var wait = exception.RetryAfter ?? DefaultRetryWait;
+        // A Retry-After date already in the past (clock skew, slow reply) gives a negative wait, which Task.Delay rejects.
+        var wait = TimeSpan.FromTicks(Math.Max(0, (exception.RetryAfter ?? DefaultRetryWait).Ticks));
         return wait <= MaxRetryWait ? wait : null;
     }
 }

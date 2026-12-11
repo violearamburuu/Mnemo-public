@@ -61,6 +61,17 @@ public class FallbackLlmClientTests
     }
 
     [Fact]
+    public async Task Complete_RateLimitedWithRetryAfterInThePast_RetriesWithoutWaiting()
+    {
+        var first = new FakeLlmClient().Throw(LlmErrorKind.RateLimited, TimeSpan.FromSeconds(-3)).Reply("ok");
+
+        var reply = await CreateClient(first).CompleteAsync(Request);
+
+        Assert.Equal("ok", reply);
+        Assert.Equal([TimeSpan.Zero], _waits);
+    }
+
+    [Fact]
     public async Task Complete_RateLimitedWithLongWait_MovesOnInsteadOfWaiting()
     {
         var first = new FakeLlmClient().Throw(LlmErrorKind.RateLimited, TimeSpan.FromMinutes(1));
