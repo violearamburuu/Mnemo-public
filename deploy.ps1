@@ -4,8 +4,12 @@
 param([switch]$SkipTests)
 
 $ErrorActionPreference = 'Stop'
+
+# Configure these for your server (see README, "Configure before deploying").
 $Server     = 'user@your-server'
 $RemoteDir  = '~/apps/mnemo'
+$AppUrl     = 'https://your-server.your-tailnet.ts.net:8443'
+
 $Image      = 'mnemo'
 $HealthUrl  = 'http://localhost:8090/health'
 $SshOptions = @('-o', 'BatchMode=yes', '-o', 'ConnectTimeout=10')
@@ -36,7 +40,7 @@ Invoke-Step 'Send image to server' {
 }
 
 Invoke-Step 'Prepare server folder' { Invoke-Remote "mkdir -p $RemoteDir/data $RemoteDir/notes" }
-Invoke-Step 'Copy compose.yaml' { scp @SshOptions -q compose.yaml "${Server}:apps/mnemo/compose.yaml" }
+Invoke-Step 'Copy compose.yaml' { scp @SshOptions -q compose.yaml "${Server}:$RemoteDir/compose.yaml" }
 # --force-recreate: compose doesn't notice that the local "latest" tag now points to a new image.
 Invoke-Step 'Start container' { Invoke-Remote "cd $RemoteDir && docker compose up -d --force-recreate --remove-orphans && docker image prune -f > /dev/null" }
 
@@ -52,4 +56,4 @@ Invoke-Step 'Wait for /health' {
 # Without this script the pages render but nothing on them is interactive (it once went missing from the image).
 Invoke-Step 'Check Blazor script' { Invoke-Remote "curl -sf -m 5 -o /dev/null http://localhost:8090/_framework/blazor.web.js || { echo blazor.web.js is not served; exit 1; }" }
 
-Write-Host "Deployed $Image`:$version -> http://your-server:8090 (https://your-server.your-tailnet.ts.net:8443)" -ForegroundColor Green
+Write-Host "Deployed $Image`:$version -> $AppUrl" -ForegroundColor Green

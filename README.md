@@ -3,7 +3,8 @@
 Self-hosted study assistant built on my own university notes (exported from Notion).
 Ask questions and get answers from the notes with citations, or take an exam generated from them.
 
-> Status: MVP deployed and working with the real models (2026-11-28). See [PROGRESS.md](PROGRESS.md) for details.
+> Status: working MVP that I use every day on a small home server. The deploy setup below is mine:
+> change the placeholders (see [Configure before deploying](#configure-before-deploying)) to match yours.
 
 ## Run locally
 
@@ -42,6 +43,22 @@ The full-text index (`ChunksFts`, SQLite FTS5) is created with raw SQL in the `A
 
 The image is built **on this PC** (Docker Desktop) and only runs on the home server.
 
+### Configure before deploying
+
+The repo uses placeholders for the server. Replace them with your own values:
+
+| Where | Placeholder | Set it to |
+|---|---|---|
+| `deploy.ps1` | `$Server = 'user@your-server'` | SSH target of your server (key auth, no password prompt) |
+| `deploy.ps1` | `$RemoteDir`, `$AppUrl` | Folder for `compose.yaml` on the server, URL printed at the end |
+| `compose.yaml` | `user: "1000:1000"` | uid:gid of your server user (`id -u`, `id -g`), so it can write `./data` |
+| `compose.yaml` | network `ai`, `LITELLM_BASE_URL` | External Docker network where your LiteLLM container runs |
+| `compose.yaml` | `TZ` | Your time zone |
+| Docs and comments | `your-server`, `your-server.your-tailnet.ts.net` | Your server's hostname and Tailscale name |
+
+HTTPS (needed for the iPhone home screen app) comes from Tailscale Serve in front of port 8090,
+for example `tailscale serve --bg --https=8443 http://localhost:8090`.
+
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\deploy.ps1            # tests, build, send, start, health check
 powershell -ExecutionPolicy Bypass -File .\deploy.ps1 -SkipTests
@@ -75,7 +92,7 @@ skips the fallback. Without a key the app still runs; the Ask and Exam buttons s
 
 ### Backups
 
-The homelab backup (`~/apps/backup/make-backup.sh`) copies the database with `sqlite3 .backup` into
+A backup script on the server (`~/apps/backup/make-backup.sh` in my setup) copies the database with `sqlite3 .backup` into
 `extra/mnemo.db` (the live files are skipped because the db runs in WAL mode). To restore: stop the container,
 copy that file to `~/apps/mnemo/data/mnemo.db`, start it again.
 

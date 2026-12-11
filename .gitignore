@@ -22,6 +22,10 @@ TestResults/
 *.db-shm
 *.db-wal
 
+# Local AI assistant notes (not part of the project)
+CLAUDE.md
+PROGRESS.md
+
 # OS
 Thumbs.db
 .DS_Store

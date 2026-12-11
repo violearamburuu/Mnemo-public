@@ -11,7 +11,7 @@
             || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
     </script>
     <base href="/" />
-    @* Home screen app (iPhone: Share → "Agregar a inicio"). Needs HTTPS: https://your-server.your-tailnet.ts.net:8443 *@
+    @* Home screen app (iPhone: Share → "Agregar a inicio"). Needs HTTPS, e.g. Tailscale Serve at https://your-server.your-tailnet.ts.net:8443 (your own host). *@
     <link rel="manifest" href="manifest.webmanifest" />
     <link rel="icon" type="image/png" sizes="32x32" href="@Assets["icons/favicon-32.png"]" />
     <link rel="apple-touch-icon" href="@Assets["icons/apple-touch-icon.png"]" />
