@@ -21,9 +21,9 @@ public sealed class FakeLlmClient : ILlmClient
         return this;
     }
 
-    public FakeLlmClient Throw(LlmErrorKind kind)
+    public FakeLlmClient Throw(LlmErrorKind kind, TimeSpan? retryAfter = null)
     {
-        _replies.Enqueue(_ => throw new LlmException(kind, $"fake {kind}"));
+        _replies.Enqueue(_ => throw new LlmException(kind, $"fake {kind}", retryAfter: retryAfter));
         return this;
     }
 

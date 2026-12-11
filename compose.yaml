@@ -17,7 +17,12 @@ services:
       ASPNETCORE_ENVIRONMENT: Production
       TZ: ${TZ:-UTC}
       AllowedHosts: ${MNEMO_ALLOWED_HOSTS:-*}
-      LITELLM_BASE_URL: ${LITELLM_BASE_URL:-http://litellm:4000}
+      # One LLM provider: the LiteLLM gateway, which has its own fallbacks. Add Llm__Providers__1__... for more.
+      Llm__Providers__0__Name: LiteLLM
+      Llm__Providers__0__BaseUrl: ${LITELLM_BASE_URL:-http://litellm:4000/v1}
+      Llm__Providers__0__ApiKey: ${LITELLM_API_KEY:-}
+      Llm__Providers__0__AnswerModel: mnemo-answer
+      Llm__Providers__0__ExamModel: mnemo-exam
       Mnemo__DataDirectory: /app/data
       Mnemo__NotesDirectory: /app/notes
       # Keep the .NET heap well under the container limit on this small server.

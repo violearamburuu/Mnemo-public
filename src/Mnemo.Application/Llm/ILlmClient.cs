@@ -1,7 +1,7 @@
 namespace Mnemo.Application.Llm;
 
 /// <summary>
-/// A chat-completion model behind the LiteLLM gateway. Prompt in, text out.
+/// A chat-completion model (the LiteLLM gateway or a provider called directly). Prompt in, text out.
 /// The app never names a provider model: it asks for a task and the provider picks the model.
 /// </summary>
 public interface ILlmClient

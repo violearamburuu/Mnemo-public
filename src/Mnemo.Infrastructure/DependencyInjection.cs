@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Logging;
 using Mnemo.Application.Browsing;
 using Mnemo.Application.Cards;
 using Mnemo.Application.Exams;
@@ -18,10 +19,8 @@ namespace Mnemo.Infrastructure;
 public static class DependencyInjection
 {
     public const string DatabaseFileName = "mnemo.db";
-    public const string LiteLlmBaseUrlKey = "LITELLM_BASE_URL";
-    public const string LiteLlmApiKeyKey = "LITELLM_API_KEY";
 
-    /// <param name="configuration">Reads LITELLM_BASE_URL and LITELLM_API_KEY (environment variables in Docker).</param>
+    /// <param name="configuration">Reads the LLM providers from "Llm:Providers" (environment variables in Docker).</param>
     /// <param name="dataDirectory">Folder that holds the SQLite database (the Docker data volume in production).</param>
     public static IServiceCollection AddInfrastructure(
         this IServiceCollection services, IConfiguration configuration, string dataDirectory)
@@ -51,17 +50,30 @@ public static class DependencyInjection
 
     private static void AddLlmClient(IServiceCollection services, IConfiguration configuration)
     {
-        var options = new LlmOptions
+        // No provider with a key: the client fails with NotConfigured and the app still runs without AI.
+        var providers = LlmProviderOptions.ReadConfigured(configuration);
+        services.AddHttpClient();
+        for (var index = 0; index < providers.Count; index++)
         {
-            BaseUrl = configuration[LiteLlmBaseUrlKey] ?? LlmOptions.DefaultBaseUrl,
-            ApiKey = configuration[LiteLlmApiKeyKey] ?? string.Empty,
-        };
-        services.AddSingleton(options);
-        services.AddHttpClient<ILlmClient, LiteLlmClient>(client =>
+            var provider = providers[index];
+            services.AddHttpClient(HttpClientName(index), client =>
+            {
+                // A trailing slash makes relative paths like "chat/completions" append instead of replace.
+                client.BaseAddress = new Uri(provider.BaseUrl.TrimEnd('/') + "/");
+                client.Timeout = TimeSpan.FromSeconds(provider.TimeoutSeconds);
+            });
+        }
+
+        services.AddTransient<ILlmClient>(serviceProvider =>
         {
-            // A trailing slash makes relative paths like "v1/chat/completions" append instead of replace.
-            client.BaseAddress = new Uri(options.BaseUrl.TrimEnd('/') + "/");
-            client.Timeout = options.Timeout;
+            var httpClients = serviceProvider.GetRequiredService<IHttpClientFactory>();
+            var clients = providers
+                .Select((provider, index) =>
+                    (ILlmClient)new OpenAiCompatibleLlmClient(httpClients.CreateClient(HttpClientName(index)), provider))
+                .ToList();
+            return new FallbackLlmClient(clients, serviceProvider.GetRequiredService<ILogger<FallbackLlmClient>>());
         });
     }
+
+    private static string HttpClientName(int providerIndex) => $"llm-provider-{providerIndex}";
 }

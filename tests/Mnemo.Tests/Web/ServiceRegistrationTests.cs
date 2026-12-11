@@ -27,12 +27,4 @@ public class ServiceRegistrationTests(MnemoWebApplicationFactory factory) : ICla
 
         Assert.NotNull(scope.ServiceProvider.GetRequiredService(serviceType));
     }
-
-    [Fact]
-    public void LlmOptions_UseTheMnemoAliases()
-    {
-        var options = factory.Services.GetRequiredService<LlmOptions>();
-
-        Assert.Equal(("mnemo-answer", "mnemo-exam"), (options.AnswerModel, options.ExamModel));
-    }
 }

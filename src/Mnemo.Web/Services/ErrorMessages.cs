@@ -18,8 +18,8 @@ public static class ErrorMessages
 
     public static string For(LlmErrorKind kind) => kind switch
     {
-        LlmErrorKind.NotConfigured => "Mnemo todavía no tiene su clave de IA configurada en el servidor.",
-        LlmErrorKind.Unauthorized or LlmErrorKind.Forbidden => "La clave de IA de Mnemo no es válida o no tiene permiso para este modelo.",
+        LlmErrorKind.NotConfigured => "Mnemo todavía no tiene una clave de IA configurada.",
+        LlmErrorKind.Unauthorized or LlmErrorKind.Forbidden => "La clave de IA no es válida o no tiene permiso para este modelo.",
         LlmErrorKind.RateLimited => "Se alcanzó el límite gratuito de la IA por ahora. Esperá un minuto y probá de nuevo.",
         LlmErrorKind.Unavailable => "El servicio de IA no responde. Probá de nuevo en un rato.",
         LlmErrorKind.Timeout => "La IA tardó demasiado en responder. Probá de nuevo.",
