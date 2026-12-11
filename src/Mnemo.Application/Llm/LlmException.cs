@@ -29,6 +29,5 @@ public sealed class LlmException(
 {
     public LlmErrorKind Kind { get; } = kind;
 
-    /// <summary>How long the provider asked to wait (Retry-After header), when it said so.</summary>
     public TimeSpan? RetryAfter { get; } = retryAfter;
 }
