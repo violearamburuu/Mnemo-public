@@ -1,6 +1,5 @@
 using Microsoft.Extensions.DependencyInjection;
 using Mnemo.Application.Browsing;
-using Mnemo.Infrastructure.Llm;
 using Mnemo.Tests.Importing;
 
 namespace Mnemo.Tests.Web;
@@ -56,26 +55,13 @@ public sealed class PageTests : IClassFixture<PageTests.Fixture>
     }
 
     [Fact]
-    public async Task SettingsPage_ShowsBothKeysAndOnlyTheEndOfASavedKey()
+    public async Task SettingsPage_ByDefault_DoesNotLetAnyoneChangeTheKeys()
     {
-        var keyStore = _fixture.Service<LlmKeyStore>();
-        keyStore.Save(new LlmKeys("gemini-secret-key-wxyz", ""));
-        try
-        {
-            var html = await _fixture.Client.GetStringAsync("/configuracion");
+        var html = await _fixture.Client.GetStringAsync("/configuracion");
 
-            Assert.Contains("Configuración", html);
-            Assert.Contains("Gemini", html);
-            Assert.Contains("Groq", html);
-            Assert.Contains("…wxyz", html);
-            Assert.Contains("Sin clave guardada.", html);
-            Assert.DoesNotContain("gemini-secret-key", html);
-            Assert.DoesNotContain("Este servidor ya tiene la IA configurada", html);
-        }
-        finally
-        {
-            keyStore.Save(LlmKeys.None);
-        }
+        Assert.Contains("Acá no se pueden cambiar las claves", html);
+        Assert.DoesNotContain("type=\"password\"", html);
+        Assert.DoesNotContain("Guardar y probar", html);
     }
 
     [Fact]
@@ -180,8 +166,6 @@ public sealed class PageTests : IClassFixture<PageTests.Fixture>
             Client = _factory.CreateClient();
             await _factory.ImportNotesAsync(_notes.Root);
         }
-
-        public T Service<T>() where T : notnull => _factory.Services.GetRequiredService<T>();
 
         public async Task<T> CatalogAsync<T>(Func<INotesCatalog, Task<T>> query)
         {

@@ -117,8 +117,10 @@ As environment variables, `:` becomes `__` (`Llm__Providers__0__ApiKey`).
 Keys can also be entered in the app, on the **Configuración** page (⚙ in the header): a Gemini key and an optional
 Groq key, each with a "Probar" button that sends a one-word request. They are saved in `llm-keys.json` in the data
 folder and used at once, without a restart, after the providers set in the configuration. Base URLs and model
-names for these two come from `Llm:Presets` in `appsettings.json`. The page has no login: anyone who can open
-Mnemo can change the keys.
+names for these two come from `Llm:Presets` in `appsettings.json`. The page has no login, so editing is **off**
+unless `Mnemo:KeysEditableInApp` is `true` (it is in `appsettings.Development.json`): turn it on only where Mnemo is
+reachable from that computer alone. On a server, set the keys in the configuration instead. The file is created
+readable by its owner only (0600) on Linux.
 
 On the server, `compose.yaml` sets a single provider: the LiteLLM gateway (`LITELLM_BASE_URL`, default
 `http://litellm:4000/v1`, Docker network `ai`) with the key `LITELLM_API_KEY` from `.env` and the task aliases

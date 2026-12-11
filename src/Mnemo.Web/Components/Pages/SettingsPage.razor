@@ -6,6 +6,7 @@
 @inject LlmPresets Presets
 @inject LlmProviderCatalog Catalog
 @inject LlmKeyTester Tester
+@inject IConfiguration Configuration
 
 <PageTitle>Configuración · Mnemo</PageTitle>
 
@@ -22,53 +23,68 @@
     </div>
 }
 
-@foreach (var field in _fields)
+@if (!_editable)
 {
-    <form class="card key-card" @onsubmit="() => SaveAsync(field)" @onsubmit:preventDefault>
-        <h2>@field.Preset.Name</h2>
-        <p class="muted">@field.Help <a href="@field.KeyUrl" target="_blank" rel="noopener">Conseguir una clave gratis</a></p>
-        <p>
-            @if (field.SavedKey(_keys).Length == 0)
+    <div class="status warning">
+        Acá no se pueden cambiar las claves: Mnemo no tiene usuarios, y desde la red cualquiera podría reemplazarlas.
+        Se configuran en el servidor (ver README, "LLM access").
+    </div>
+}
+else
+{
+    @foreach (var field in _fields)
+    {
+        <form class="card key-card" @onsubmit="() => SaveAsync(field)" @onsubmit:preventDefault>
+            <h2>@field.Preset.Name</h2>
+            <p class="muted">@field.Help <a href="@field.KeyUrl" target="_blank" rel="noopener">Conseguir una clave gratis</a></p>
+            <p>
+                @if (field.SavedKey(_keys).Length == 0)
+                {
+                    <span>Sin clave guardada.</span>
+                }
+                else
+                {
+                    <span>Clave guardada: <code>…@LastCharacters(field.SavedKey(_keys))</code></span>
+                }
+            </p>
+            <label class="field">
+                <span class="field-label">Clave nueva</span>
+                <input class="input" type="password" autocomplete="off" spellcheck="false"
+                       @bind="field.Input" @bind:event="oninput" disabled="@_busy" />
+            </label>
+            <div class="actions">
+                <button class="button" type="submit" disabled="@(_busy || string.IsNullOrWhiteSpace(field.Input))">Guardar y probar</button>
+                @if (field.SavedKey(_keys).Length > 0)
+                {
+                    <button class="button secondary" type="button" disabled="@_busy" @onclick="() => TestAsync(field, field.SavedKey(_keys))">Probar</button>
+                    <button class="button secondary" type="button" disabled="@_busy" @onclick="() => Clear(field)">Borrar</button>
+                }
+            </div>
+            @if (field.Busy)
             {
-                <span>Sin clave guardada.</span>
+                <p class="muted"><span class="spinner"></span> Probando la clave…</p>
             }
-            else
+            else if (field.Result is { } result)
             {
-                <span>Clave guardada: <code>…@LastCharacters(field.SavedKey(_keys))</code></span>
+                <div class="status @(field.Succeeded ? "info" : "error")" role="status">@result</div>
             }
-        </p>
-        <label class="field">
-            <span class="field-label">Clave nueva</span>
-            <input class="input" type="password" autocomplete="off" spellcheck="false"
-                   @bind="field.Input" @bind:event="oninput" disabled="@_busy" />
-        </label>
-        <div class="actions">
-            <button class="button" type="submit" disabled="@(_busy || string.IsNullOrWhiteSpace(field.Input))">Guardar y probar</button>
-            @if (field.SavedKey(_keys).Length > 0)
-            {
-                <button class="button secondary" type="button" disabled="@_busy" @onclick="() => TestAsync(field, field.SavedKey(_keys))">Probar</button>
-                <button class="button secondary" type="button" disabled="@_busy" @onclick="() => Clear(field)">Borrar</button>
-            }
-        </div>
-        @if (field.Busy)
-        {
-            <p class="muted"><span class="spinner"></span> Probando la clave…</p>
-        }
-        else if (field.Result is { } result)
-        {
-            <div class="status @(field.Succeeded ? "info" : "error")" role="status">@result</div>
-        }
-    </form>
+        </form>
+    }
 }
 
 @code {
+    // Off unless enabled: the page has no login, so it is only safe where Mnemo is reachable from this computer alone.
+    public const string KeysEditableSetting = "Mnemo:KeysEditableInApp";
+
     private readonly CancellationTokenSource _cancellation = new();
     private LlmKeys _keys = LlmKeys.None;
     private List<KeyField> _fields = [];
     private bool _busy;
+    private bool _editable;
 
     protected override void OnInitialized()
     {
+        _editable = Configuration.GetValue<bool>(KeysEditableSetting);
         _keys = KeyStore.Load();
         _fields =
         [
@@ -81,7 +97,7 @@
 
     private async Task SaveAsync(KeyField field)
     {
-        if (_busy || string.IsNullOrWhiteSpace(field.Input))
+        if (!_editable || _busy || string.IsNullOrWhiteSpace(field.Input))
         {
             return;
         }
@@ -95,6 +111,11 @@
 
     private async Task TestAsync(KeyField field, string key)
     {
+        if (!_editable)
+        {
+            return;
+        }
+
         _busy = true;
         field.Busy = true;
         field.Result = null;
@@ -119,6 +140,11 @@
 
     private void Clear(KeyField field)
     {
+        if (!_editable)
+        {
+            return;
+        }
+
         _keys = field.WithKey(_keys, string.Empty);
         KeyStore.Save(_keys);
         field.Result = null;
