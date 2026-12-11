@@ -157,8 +157,8 @@ powershell -ExecutionPolicy Bypass -File .\publish-desktop.ps1 -SkipTests -Versi
 
 The script publishes a self-contained single-file build (about 50 MB zipped), removes the development settings,
 adds `desktop/appsettings.Desktop.json` and `desktop/LEEME.txt` (instructions in Spanish for the user) and renames the
-exe to `Mnemo.exe`. Pushing a tag like `v1.0.0` runs the same script in GitHub Actions and attaches the zip to a
-GitHub release (`.github/workflows/desktop-release.yml`).
+exe to `Mnemo.exe`. Releases are made by hand: run the script with `-Version`, then create the GitHub release and
+attach the zip, for example `gh release create v1.0.1 artifacts\Mnemo-1.0.1-win-x64.zip --title "Mnemo v1.0.1" --notes-file notes.md`.
 
 When `appsettings.Desktop.json` is next to the exe, Mnemo runs in desktop mode:
 
