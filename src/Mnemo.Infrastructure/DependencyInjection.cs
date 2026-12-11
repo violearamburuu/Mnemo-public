@@ -37,7 +37,7 @@ public static class DependencyInjection
         services.AddScoped<INotesCatalog, EfNotesCatalog>();
         services.AddScoped<IExamAttemptStore, EfExamAttemptStore>();
         services.AddScoped<ICardStore, EfCardStore>();
-        AddLlmClient(services, configuration);
+        AddLlmClient(services, configuration, dataDirectory);
         return services;
     }
 
@@ -48,34 +48,24 @@ public static class DependencyInjection
         scope.ServiceProvider.GetRequiredService<MnemoDbContext>().Database.Migrate();
     }
 
-    private static void AddLlmClient(IServiceCollection services, IConfiguration configuration)
+    private static void AddLlmClient(IServiceCollection services, IConfiguration configuration, string dataDirectory)
     {
-        // No provider with a key: the client fails with NotConfigured and the app still runs without AI.
-        var setup = LlmProviderOptions.ReadConfigured(configuration);
-        var providers = setup.Providers;
-        services.AddSingleton(setup);
-        services.AddHttpClient();
-        for (var index = 0; index < providers.Count; index++)
-        {
-            var provider = providers[index];
-            services.AddHttpClient(HttpClientName(index), client =>
-            {
-                // A trailing slash makes relative paths like "chat/completions" append instead of replace.
-                client.BaseAddress = new Uri(provider.BaseUrl.TrimEnd('/') + "/");
-                client.Timeout = TimeSpan.FromSeconds(provider.TimeoutSeconds);
-            });
-        }
+        services.AddSingleton(LlmProviderOptions.ReadConfigured(configuration));
+        services.AddSingleton(LlmPresets.Read(configuration));
+        services.AddSingleton(new LlmKeyStore(Path.Combine(dataDirectory, LlmKeyStore.FileName)));
+        services.AddSingleton<LlmProviderCatalog>();
+        services.AddSingleton<LlmKeyTester>();
+        services.AddHttpClient(LlmHttpClient.Name);
 
+        // No provider with a key: the client fails with NotConfigured and the app still runs without AI.
         services.AddTransient<ILlmClient>(serviceProvider =>
         {
             var httpClients = serviceProvider.GetRequiredService<IHttpClientFactory>();
-            var clients = providers
-                .Select((provider, index) =>
-                    (ILlmClient)new OpenAiCompatibleLlmClient(httpClients.CreateClient(HttpClientName(index)), provider))
+            var clients = serviceProvider.GetRequiredService<LlmProviderCatalog>().Current()
+                .Select(provider =>
+                    (ILlmClient)new OpenAiCompatibleLlmClient(LlmHttpClient.Create(httpClients, provider), provider))
                 .ToList();
             return new FallbackLlmClient(clients, serviceProvider.GetRequiredService<ILogger<FallbackLlmClient>>());
         });
     }
-
-    private static string HttpClientName(int providerIndex) => $"llm-provider-{providerIndex}";
 }
