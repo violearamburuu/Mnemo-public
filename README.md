@@ -4,6 +4,23 @@ Study assistant built on my own university notes (exported from Notion). Ask que
 notes with citations, take practice exams generated from them, or review quiz cards. It runs on a home server
 (Docker) or as a desktop app on Windows (see [Desktop version](#desktop-version-windows)).
 
+## What it does
+
+- **Ask:** pick a subject and ask a question. The answer comes only from that subject's notes and links to the
+  sections it used. If the notes don't cover it, Mnemo is told to say so instead of making something up.
+- **Exam:** Mnemo writes open and multiple-choice questions from the notes, then grades each answer with short
+  feedback, what was missing and where to find it in the notes.
+- **Cards:** quiz cards written from the notes. You rate how well you knew each one, and the ones you didn't know
+  come back before the ones you did.
+
+How it works: notes are split into sections by heading and stored in SQLite. Full-text search (FTS5) finds the
+sections relevant to a question, and only those are sent to the LLM (Gemini, Groq or any OpenAI-compatible API).
+It is built with .NET 10 and Blazor Server.
+
+**Why no vector database:** Mnemo runs on an old laptop with 2 slow cores and little free RAM. FTS5 is built into
+SQLite, so it needs no ML model and no extra service. The tradeoff is that a question using different words than the
+notes can miss the right section. Retrieval is behind an interface (`IChunkRetriever`), so embeddings can be added later.
+
 **Language:** the app is built for Spanish notes. The UI is in Spanish (Uruguay), the AI is told to
 answer in Spanish, and the full-text search uses Spanish stopwords and stemming
 (`SpanishQueryBuilder`). Code, comments and docs are in English.
